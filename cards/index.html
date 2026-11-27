@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="../assets/round.css">
 <script src="../assets/round.js"></script>
 <script src="../assets/config.js"></script>
+<script src="../assets/auth.js"></script>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -158,6 +159,7 @@
   .code-msg{font-size:13px;min-height:18px}
   .code-msg.ok{color:var(--ink-2)}
   .code-msg.bad{color:var(--warn)}
+  .linklike{background:none;border:0;padding:0;margin-left:4px;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
   .copy-json{align-self:flex-start;margin-left:-8px}
   .remove-row{display:flex;padding-top:12px;margin-top:4px;border-top:1px solid var(--line)}
   .remove-row[hidden]{display:none}
@@ -283,7 +285,8 @@
 
     <fieldset>
       <legend>Save to the site <small>Adds it to the record and the globe</small></legend>
-      <label class="f" id="code-field" hidden>Group code<input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From the group chat"><span class="code-msg" id="code-msg"></span></label>
+      <label class="f" id="code-field" hidden>Your passcode<input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. abcd-efgh-jkmn-pqrs"><span class="code-msg" id="code-msg"></span></label>
+      <p class="code-msg ok" id="login-line" hidden></p>
       <button type="button" class="btn save" id="save-site">Save coffee</button>
       <p class="lookup-status save-status" id="save-status" role="status" aria-live="polite"></p>
       <button type="button" class="btn ghost copy-json" id="copy-json">Copy JSON instead</button>
@@ -739,8 +742,9 @@ async function lookupLink(){
   const btn = $('lookup-go'); btn.disabled = true; btn.textContent = 'Reading…';
   lookupStatus('<span class="spin" aria-hidden="true"></span>Reading the shop page…');
   try {
-    const r = await fetch(API + '/api/lookup?url=' + encodeURIComponent(link));
+    const r = await fetch(API + '/api/lookup?url=' + encodeURIComponent(link), {headers: CXAuth.headers()});
     const d = await r.json().catch(() => ({}));
+    if (r.status === 401){ CXAuth.clear(); showLoginField('Enter your passcode, then paste the link again.'); lookupStatus('Log in first: enter your passcode under "Save to the site" below.', true); return; }
     if (!d.ok){ lookupStatus(esc(d.error || 'Could not read that page. Fill the card in by hand.'), true); return; }
 
     undoState = {card: clone(card), detected: [...detected], start: $('start').value};
@@ -765,7 +769,7 @@ async function lookupLink(){
     if (d.image){
       lookupStatus('<span class="spin" aria-hidden="true"></span>Getting the bag photo…');
       try {
-        const ir = await fetch(API + '/api/image?url=' + encodeURIComponent(smallerImage(d.image)));
+        const ir = await fetch(API + '/api/image?url=' + encodeURIComponent(smallerImage(d.image)), {headers: CXAuth.headers()});
         if (!ir.ok) throw new Error('image ' + ir.status);
         const url = URL.createObjectURL(await ir.blob());
         try { useImage(await loadImage(url)); photo = true; } finally { URL.revokeObjectURL(url); }
@@ -831,7 +835,7 @@ $('copy-json').addEventListener('click', async () => {
   catch(e){ const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('Copied'); }
 });
 
-/* ---------- save to the site (Worker: POST /api/coffees, needs the group code) ---------- */
+/* ---------- save to the site (Worker: POST /api/coffees, needs your personal login) ---------- */
 function fillStart(withDraft){
   const sel = $('start'), was = sel.value;
   sel.innerHTML = (withDraft ? '<option value="draft">Your last card</option>' : '') +
@@ -852,23 +856,39 @@ function syncSave(){
   if (onSite) $('remove-site').textContent = `Remove coffee ${num2(n)} from the site`;
 }
 function saveStatus(html, bad){ const el = $('save-status'); el.classList.toggle('bad', !!bad); el.innerHTML = html; }
-const sharedCode = { get(){ try { return JSON.parse(localStorage.getItem('cx-rate:code')) || ''; } catch(e){ return ''; } },
-                     set(v){ try { localStorage.setItem('cx-rate:code', JSON.stringify(v)); } catch(e){} } };
 function codeMsg(t, kind){ const m = $('code-msg'); m.textContent = t || ''; m.className = 'code-msg' + (kind ? ' ' + kind : ''); }
+function showLoginField(msg){
+  $('login-line').hidden = true; $('code-field').hidden = false; if (msg) codeMsg(msg, 'bad');
+  $('code').scrollIntoView({block:'center'});
+}
+function loggedIn(name){
+  $('code-field').hidden = true; $('code').value = ''; codeMsg('');
+  const l = $('login-line'); l.hidden = false;
+  l.innerHTML = 'Logged in as <b>' + esc(name) + '</b>. <button type="button" class="linklike" id="logout">Not you? Log out</button>';
+  $('logout').addEventListener('click', async () => { await CXAuth.logout(); l.hidden = true; $('code-field').hidden = false; $('code').focus(); });
+}
+// logs in with whatever is typed in the passcode box, if this device isn't logged in yet
+async function ensureLogin(){
+  if (CXAuth.token) return true;
+  const v = ($('code').value || '').trim();
+  if (!v){ showLoginField('Enter your passcode to save.'); $('code').focus(); return false; }
+  const lg = await CXAuth.login(v);
+  if (!lg.ok){ showLoginField(lg.error); $('code').focus(); return false; }
+  loggedIn(lg.name); return true;
+}
 function setupCode(){
-  $('code-field').hidden = !!sharedCode.get();
+  $('code-field').hidden = !!CXAuth.token;
+  if (CXAuth.token) CXAuth.check().then(me => { if (me.ok) loggedIn(me.name); else $('code-field').hidden = false; });
   let ct;
   $('code').addEventListener('input', () => {
-    clearTimeout(ct); const v = $('code').value.trim(); if (!v || !API){ codeMsg(''); return; }
+    clearTimeout(ct); const v = $('code').value.trim();
+    if (!API || v.replace(/[^a-z0-9]/gi, '').length !== 16){ codeMsg(''); return; }
     codeMsg('Checking…');
     ct = setTimeout(async () => {
-      try {
-        const out = await (await fetch(API + '/api/code', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code:v})})).json();
-        if ($('code').value.trim() !== v) return;
-        if (out.ok){ sharedCode.set(v); codeMsg('Code works. Saved on this device.', 'ok'); }
-        else codeMsg('That code isn\'t right.', 'bad');
-      } catch(e){ codeMsg(''); }
-    }, 400);
+      if ($('code').value.trim() !== v) return;
+      const lg = await CXAuth.login(v);
+      if (lg.ok) loggedIn(lg.name); else codeMsg(lg.error, 'bad');
+    }, 300);
   });
 }
 async function saveToSite(replace){
@@ -876,19 +896,16 @@ async function saveToSite(replace){
   const btn = $('save-site'), entry = toEntry();
   entry.number = num2(entry.number);
   const hasPhoto = !!(card.bagImage && card.bagImage.src);
-  const body = { code: ($('code').value || sharedCode.get() || '').trim(), coffee: entry, replace: !!replace || isUpdate() };
+  const body = { coffee: entry, replace: !!replace || isUpdate() };
   if (hasPhoto && (card._photoNew || !card._bagPath)) body.photo = card.bagImage.src;
   else if (hasPhoto) body.keepPhoto = card._bagPath;
   btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = 'Saving…';
   saveStatus('<span class="spin" aria-hidden="true"></span>Saving to the site…');
   try {
-    const res = await fetch(API + '/api/coffees', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    if (!(await ensureLogin())){ saveStatus(''); return; }
+    const res = await fetch(API + '/api/coffees', {method:'POST', headers: CXAuth.headers({'Content-Type':'application/json'}), body: JSON.stringify(body)});
     const out = await res.json().catch(() => ({}));
-    if (res.status === 403 && out.code === 'group_code'){
-      sharedCode.set(''); $('code-field').hidden = false;
-      codeMsg(body.code ? 'That code isn\'t right.' : 'Add the group code to save.', 'bad');
-      saveStatus(''); $('code').focus(); return;
-    }
+    if (res.status === 401){ CXAuth.clear(); showLoginField('Your login has run out. Enter your passcode again.'); saveStatus(''); $('code').focus(); return; }
     if (res.status === 409 && out.exists){
       saveStatus(`Coffee ${esc(entry.number)} is already on the site${out.name ? ' as ' + esc(out.name) : ''}. <button type="button" class="btn ghost" id="save-replace">Replace it</button><button type="button" class="btn ghost" id="save-cancel">Cancel</button>`, true);
       $('save-replace').addEventListener('click', () => saveToSite(true));
@@ -896,8 +913,6 @@ async function saveToSite(replace){
       $('save-replace').focus(); return;
     }
     if (!res.ok || !out.ok){ saveStatus(esc(out.error || 'Could not save. Try again, or use Copy JSON.'), true); return; }
-    if (body.code) sharedCode.set(body.code);
-    $('code-field').hidden = true;
     const saved = out.coffee, i = coffees.findIndex(c => num2(c.number) === saved.number);
     if (i >= 0) coffees[i] = saved; else coffees.push(saved);
     coffees.sort((a, b) => (parseInt(a.number, 10) || 0) - (parseInt(b.number, 10) || 0));
@@ -923,16 +938,12 @@ function askRemove(){
 }
 async function removeFromSite(n, withReviews){
   if (!API){ saveStatus('Removing isn\'t set up on this page.', true); return; }
-  const code = ($('code').value || sharedCode.get() || '').trim();
   saveStatus('<span class="spin" aria-hidden="true"></span>Removing from the site…');
   try {
-    const res = await fetch(API + '/api/coffees/remove', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code, number: n, withReviews})});
+    if (!(await ensureLogin())){ saveStatus(''); return; }
+    const res = await fetch(API + '/api/coffees/remove', {method:'POST', headers: CXAuth.headers({'Content-Type':'application/json'}), body: JSON.stringify({number: n, withReviews})});
     const out = await res.json().catch(() => ({}));
-    if (res.status === 403 && out.code === 'group_code'){
-      sharedCode.set(''); $('code-field').hidden = false;
-      codeMsg(code ? 'That code isn\'t right.' : 'Add the group code, then press Remove again.', 'bad');
-      saveStatus(''); $('code').focus(); return;
-    }
+    if (res.status === 401){ CXAuth.clear(); showLoginField('Your login has run out. Enter your passcode again, then press Remove again.'); saveStatus(''); $('code').focus(); return; }
     if (res.status === 409 && out.reviews){
       saveStatus(`Coffee ${esc(n)} has ${out.reviews} rating${out.reviews === 1 ? '' : 's'}. Removing it deletes ${out.reviews === 1 ? 'that rating' : 'those ratings'} too. <button type="button" class="btn ghost danger" id="remove-all">Remove coffee and ratings</button><button type="button" class="btn ghost" id="remove-no">Cancel</button>`, true);
       $('remove-all').addEventListener('click', () => removeFromSite(n, true));
@@ -946,8 +957,6 @@ async function removeFromSite(n, withReviews){
     };
     if (res.status === 404 && out.code === 'not_found'){ dropLocal(); saveStatus(`Coffee ${esc(n)} was already off the site.`); return; }
     if (!res.ok || !out.ok){ saveStatus(esc(out.error || 'Could not remove it. Try again in a minute.'), true); return; }
-    if (code) sharedCode.set(code);
-    $('code-field').hidden = true;
     dropLocal();
     const extra = out.reviewsDeleted ? ` and its ${out.reviewsDeleted} rating${out.reviewsDeleted === 1 ? '' : 's'}` : '';
     saveStatus(`Removed coffee ${esc(n)}${extra}. It leaves the site in a minute or two. The card is still here if you want to fix it and save again. <a href="${esc(out.commit)}" target="_blank" rel="noopener">See the change</a>`);

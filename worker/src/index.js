@@ -2,15 +2,21 @@
 //
 //   GET  /api/reviews            → { scale, reviews: [...] }   (optional ?number=01)
 //   GET  /api/reviews.csv        → CSV, one row per review     (for =IMPORTDATA in Google Sheets)
+//   POST /api/login              → { passcode } → { ok, token, name }
+//   POST /api/logout             → end this session
+//   GET  /api/me                 → { name } for the logged-in person
 //   POST /api/reviews            → save a review; one per person per coffee, saving again updates it
 //   GET  /api/lookup?url=…       → draft card fields from a roaster's product link (see lookup.js)
 //   GET  /api/image?url=…        → a product photo passed through, so the card maker can read its colours
 //   POST /api/coffees            → save a coffee from the card maker into the GitHub repo (see coffees.js)
 //   POST /api/coffees/remove     → take a coffee off the site (and, if asked, its ratings)
 //
-// Group code: POST needs the group's code (body.code or X-Group-Code header). The code is checked against a
-// SHA-256 hash in the D1 settings table (key group_code_sha256), so it can be changed without redeploying;
-// a GROUP_CODE secret, if set, takes priority. Codes are compared trimmed and lower-case.
+// Logins: each friend has their own passcode (table reviewers, stored as a SHA-256 hash; the passcodes are long
+// and random, so a fast hash is enough). POST /api/login {passcode} swaps it for a session token, kept hashed in
+// the sessions table and sent as "Authorization: Bearer <token>". Saving reviews and coffees, the roaster lookup and
+// the image pass-through all need a session. Reading reviews stays public, but with a session each review also
+// says whether it is yours. A review is always saved under the logged-in person's name. No signups: people are
+// added in D1 only. Wrong passcodes are rate-limited per IP.
 
 import { lookup } from './lookup.js';
 import { saveCoffee, removeCoffee, SaveError } from './coffees.js';
@@ -30,10 +36,25 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     try {
+      if (url.pathname === '/api/login' && request.method === 'POST') return await login(request, env, cors);
+
+      const who = await sessionReviewer(request, env);   // null when not logged in
+
+      if (url.pathname === '/api/logout' && request.method === 'POST') {
+        const t = tokenOf(request);
+        if (t) await env.DB.prepare('DELETE FROM sessions WHERE token_sha256 = ?1').bind(await sha256(t)).run();
+        return json({ ok: true }, 200, cors);
+      }
+
+      if (url.pathname === '/api/me' && request.method === 'GET') {
+        return who ? json({ ok: true, name: who.name }, 200, { ...cors, 'Cache-Control': 'no-store' }) : unauth(cors);
+      }
+
       if (url.pathname === '/api/reviews' && request.method === 'GET') {
         const number = url.searchParams.get('number');
         const rows = await listReviews(env, number);
-        return json({ scale: SCALE, reviews: rows }, 200, { ...cors, 'Cache-Control': 'no-store' });
+        const out = who ? rows.map(r => ({ ...r, mine: r.by.toLowerCase() === who.key })) : rows;
+        return json({ scale: SCALE, ...(who ? { me: who.name } : {}), reviews: out }, 200, { ...cors, 'Cache-Control': 'no-store' });
       }
 
       if (url.pathname === '/api/reviews.csv' && request.method === 'GET') {
@@ -48,10 +69,8 @@ export default {
         let body;
         try { body = await request.json(); } catch { return json({ error: 'Send the review as JSON.' }, 400, cors); }
 
-        const code = String(body.code || request.headers.get('X-Group-Code') || '');
-        if (!(await codeOk(env, code))) {
-          return json({ error: code ? 'That group code is not right.' : 'Enter the group code to save.', code: 'group_code' }, 403, cors);
-        }
+        if (!who) return unauth(cors);
+        body.by = who.name;                                   // always the logged-in person, never what the browser says
 
         const r = validate(body);
         if (r.error) return json({ error: r.error }, 400, cors);
@@ -74,10 +93,7 @@ export default {
       if (url.pathname === '/api/coffees/remove' && request.method === 'POST') {
         let body;
         try { body = await request.json(); } catch { return json({ error: 'Send the request as JSON.' }, 400, cors); }
-        const code = String(body.code || request.headers.get('X-Group-Code') || '');
-        if (!(await codeOk(env, code))) {
-          return json({ error: code ? 'That group code is not right.' : 'Enter the group code to remove a coffee.', code: 'group_code' }, 403, cors);
-        }
+        if (!who) return unauth(cors);
         try {
           return json(await removeCoffee(env, body), 200, cors);
         } catch (err) {
@@ -90,10 +106,7 @@ export default {
         if (Number(request.headers.get('Content-Length') || 0) > 3e6) return json({ error: 'That is too big to save. Try a smaller bag photo.' }, 413, cors);
         let body;
         try { body = await request.json(); } catch { return json({ error: 'Send the coffee as JSON.' }, 400, cors); }
-        const code = String(body.code || request.headers.get('X-Group-Code') || '');
-        if (!(await codeOk(env, code))) {
-          return json({ error: code ? 'That group code is not right.' : 'Enter the group code to save.', code: 'group_code' }, 403, cors);
-        }
+        if (!who) return unauth(cors);
         try {
           return json(await saveCoffee(env, body), 200, cors);
         } catch (err) {
@@ -103,6 +116,7 @@ export default {
       }
 
       if (url.pathname === '/api/lookup' && request.method === 'GET') {
+        if (!who) return unauth(cors);
         const target = url.searchParams.get('url') || '';
         if (!/^https?:\/\//i.test(target)) return json({ ok: false, error: 'Paste the full link, starting with https://' }, 400, cors);
         const result = await lookup(target);
@@ -110,17 +124,12 @@ export default {
       }
 
       if (url.pathname === '/api/image' && request.method === 'GET') {
+        if (!who) return unauth(cors);
         return await passImage(url.searchParams.get('url') || '', cors);
       }
 
-      // lets the review page check a code before someone fills in the whole form
-      if (url.pathname === '/api/code' && request.method === 'POST') {
-        let body = {}; try { body = await request.json(); } catch {}
-        return json({ ok: await codeOk(env, String(body.code || '')) }, 200, cors);
-      }
-
       if (url.pathname === '/' || url.pathname === '/api') {
-        return new Response('Coffee exchange API. GET /api/reviews, GET /api/reviews.csv, POST /api/reviews, POST /api/coffees, POST /api/coffees/remove, GET /api/lookup?url=, GET /api/image?url=\n',
+        return new Response('Coffee exchange API. POST /api/login, GET /api/me, GET /api/reviews, GET /api/reviews.csv, POST /api/reviews, POST /api/coffees, POST /api/coffees/remove, GET /api/lookup?url=, GET /api/image?url=\n',
           { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
       }
 
@@ -145,16 +154,48 @@ async function passImage(target, cors) {
   return new Response(body, { headers: { ...cors, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' } });
 }
 
-const norm = c => String(c || '').trim().toLowerCase();
+const SESSION_DAYS = 90, MAX_FAILS = 8, FAIL_WINDOW_MS = 15 * 60 * 1000;
+const normPass = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-async function codeOk(env, code) {
-  if (env.GROUP_CODE) return norm(code) === norm(env.GROUP_CODE);
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'group_code_sha256'").first().catch(() => null);
-  if (!row) return true;                                  // no code set: open
-  return !!code && (await sha256(norm(code))) === row.value;
+const unauth = cors => json({ error: 'Log in with your passcode to do that.', code: 'auth' }, 401, cors);
+const tokenOf = request => (/^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('Authorization') || '') || [])[1] || null;
+
+// the person behind this request's session, or null
+async function sessionReviewer(request, env) {
+  const t = tokenOf(request);
+  if (!t) return null;
+  return await env.DB.prepare(
+    `SELECT r.id, r.name, r.key FROM sessions s JOIN reviewers r ON r.id = s.reviewer_id
+     WHERE s.token_sha256 = ?1 AND s.expires_at > ?2 AND r.active = 1`
+  ).bind(await sha256(t), Date.now()).first();
+}
+
+async function login(request, env, cors) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const now = Date.now();
+  const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_fails WHERE ip = ?1 AND at > ?2').bind(ip, now - FAIL_WINDOW_MS).first();
+  if (fails.n >= MAX_FAILS) {
+    return json({ ok: false, error: 'Too many tries. Wait 15 minutes and try again.', code: 'rate_limited' }, 429, { ...cors, 'Retry-After': '900' });
+  }
+  let body = {}; try { body = await request.json(); } catch {}
+  const pass = normPass(body.passcode);
+  if (pass.length !== 16) return json({ ok: false, error: "That passcode isn't right." }, 401, cors);   // half-typed, not a guess
+  const row = await env.DB.prepare('SELECT id, name FROM reviewers WHERE pass_sha256 = ?1 AND active = 1').bind(await sha256(pass)).first();
+  if (!row) {
+    await env.DB.prepare('INSERT INTO login_fails (ip, at) VALUES (?1, ?2)').bind(ip, now).run();
+    return json({ ok: false, error: "That passcode isn't right." }, 401, cors);
+  }
+  const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const expires = now + SESSION_DAYS * 864e5;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO sessions (token_sha256, reviewer_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)').bind(await sha256(token), row.id, expires, now),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?1').bind(now),
+    env.DB.prepare('DELETE FROM login_fails WHERE at < ?1').bind(now - FAIL_WINDOW_MS),
+  ]);
+  return json({ ok: true, token, name: row.name, expires }, 200, { ...cors, 'Cache-Control': 'no-store' });
 }
 
 async function listReviews(env, number) {
@@ -231,7 +272,7 @@ function corsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': ok ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Group-Code',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };

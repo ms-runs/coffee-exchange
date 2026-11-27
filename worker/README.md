@@ -4,18 +4,22 @@ Saves the group's reviews in Cloudflare D1 and serves them to the site, looks up
 
 | Route | What |
 | --- | --- |
-| `GET /api/reviews` | `{scale, reviews:[...]}`, optional `?number=01` |
+| `GET /api/reviews` | `{scale, reviews:[...]}`, optional `?number=01`. Public; with a login it also returns `me` and `mine` on each review |
 | `GET /api/reviews.csv` | One row per review, for Google Sheets: `=IMPORTDATA("https://<worker>/api/reviews.csv")` |
-| `POST /api/code` | `{ok}` for a group code, so the page can check it before saving |
-| `POST /api/reviews` | Save a review (needs the group code). One per person per coffee (name, case-insensitive); saving again replaces it |
-| `POST /api/coffees` | Save a coffee from the card maker (needs the group code). Commits `data/coffees.json` and the bag photo (`assets/bags/NN-name.jpg`) to `main` in one commit; Pages republishes in a minute or two. A number already on the site answers 409 unless `replace` is set. See `src/coffees.js` |
-| `POST /api/coffees/remove` | Take a coffee off the site (needs the group code): removes its entry and bag photo (unless another coffee uses it) in one commit. If it has ratings, answers 409 with the count unless `withReviews` is set; then deletes those ratings from D1 too |
-| `GET /api/lookup?url=` | Draft card fields from a roaster's product link: `{ok, source, name, roaster, details:[[label,value]], tastingNotes, origins, image, images}`. Cached for an hour |
-| `GET /api/image?url=` | A product photo passed through (images only, up to 8 MB) so the card maker can read its colours |
+| `POST /api/login` | `{passcode}` → `{ok, token, name}`. The token goes in `Authorization: Bearer <token>` on later calls (90 days). Wrong passcodes: 8 per 15 minutes per IP, then 429 |
+| `GET /api/me`, `POST /api/logout` | Who the token belongs to; end the session |
+| `POST /api/reviews` | Save a review (needs a login). Always saved under the logged-in person's name. One per person per coffee; saving again replaces it |
+| `POST /api/coffees` | Save a coffee from the card maker (needs a login). Commits `data/coffees.json` and the bag photo (`assets/bags/NN-name.jpg`) to `main` in one commit; Pages republishes in a minute or two. A number already on the site answers 409 unless `replace` is set. See `src/coffees.js` |
+| `POST /api/coffees/remove` | Take a coffee off the site (needs a login): removes its entry and bag photo (unless another coffee uses it) in one commit. If it has ratings, answers 409 with the count unless `withReviews` is set; then deletes those ratings from D1 too |
+| `GET /api/lookup?url=` | Draft card fields (needs a login) from a roaster's product link: `{ok, source, name, roaster, details:[[label,value]], tastingNotes, origins, image, images}`. Cached for an hour |
+| `GET /api/image?url=` | A product photo (needs a login) passed through (images only, up to 8 MB) so the card maker can read its colours |
 
 - Database: D1 `coffee-exchange` (id in `wrangler.toml`), table from `migrations/0001_reviews.sql` (already applied to the live database).
 - Allowed sites (CORS): ms-runs.github.io and localhost. The site is standalone (not embedded on migsousa.com).
-- Group code: saving needs the group's code. Its SHA-256 (trimmed, lower-case) lives in the D1 `settings` table (`group_code_sha256`), so it can be changed from the D1 console without redeploying; see `migrations/0002_settings.sql`. No row = anyone can save. A `GROUP_CODE` secret, if set, takes priority. The review page asks for the code once per phone and checks it as you type (`POST /api/code`).
+- Logins: each friend has a personal passcode (`migrations/0004_logins.sql`: tables `reviewers`, `sessions`, `login_fails`). Passcodes are 16 random letters and digits (shown as `abcd-efgh-jkmn-pqrs`) and only their SHA-256 is stored, so nobody can read them back. There are no signups: people exist only as rows in `reviewers`. The page's passcode box logs in once per device.
+  - Add a friend: make a passcode, hash its lower-case letters and digits (`printf '%s' abcdefghjkmnpqrs | shasum -a 256`), then `INSERT INTO reviewers (name, key, pass_sha256) VALUES ('Name', 'name', '<hash>');` (`key` = lower-case name).
+  - Reset a passcode: `UPDATE reviewers SET pass_sha256 = '<new hash>' WHERE key = 'name'; DELETE FROM sessions WHERE reviewer_id = (SELECT id FROM reviewers WHERE key = 'name');`
+  - Lock someone out: `UPDATE reviewers SET active = 0 WHERE key = 'name';` (their sessions stop working at once).
 - The pages find the Worker through `assets/config.js` (`window.CX_API`). Empty means the review page falls back to copy and paste.
 
 ## Saving coffees: one-time setup
