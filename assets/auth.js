@@ -4,16 +4,21 @@
   const KEY = 'cx-auth';
   const api = () => (window.CX_API || '').replace(/\/$/, '');
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-  const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+  const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} window.dispatchEvent(new CustomEvent('cx-auth', { detail: { name: v.name || '' } })); };
   window.CXAuth = {
     get token() { return read().token || ''; },
     get name() { return read().name || ''; },
     headers(extra) { const t = read().token; return { ...(extra || {}), ...(t ? { Authorization: 'Bearer ' + t } : {}) }; },
     clear() { write({}); },
+    /* the names to pick from, or [] if the Worker can't be reached */
+    async members() {
+      try { const r = await fetch(api() + '/api/members'); const o = await r.json(); return Array.isArray(o.members) ? o.members : []; }
+      catch (e) { return []; }
+    },
     /* resolves { ok, name } or { ok:false, error } */
-    async login(passcode) {
+    async login(name, passcode) {
       try {
-        const res = await fetch(api() + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passcode }) });
+        const res = await fetch(api() + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, passcode }) });
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.ok) return { ok: false, error: out.error || 'Could not log in right now.' };
         write({ token: out.token, name: out.name });

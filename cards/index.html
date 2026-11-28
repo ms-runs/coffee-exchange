@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script src="../assets/theme.js"></script>
@@ -9,6 +10,7 @@
 <script src="../assets/round.js"></script>
 <script src="../assets/config.js"></script>
 <script src="../assets/auth.js"></script>
+<script defer src="../assets/member.js"></script>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -188,8 +190,6 @@
     <nav class="site-nav" id="site-nav" aria-label="Site">
       <a href="../">Record</a>
       <a href="../#globe">Globe</a>
-      <a href="../ratings/">Rate a coffee</a>
-      <a href="../cards/" aria-current="page">Card maker</a>
       <a href="../about/">About</a>
     </nav>
     <button type="button" class="theme" data-theme-toggle aria-label="Switch to dark mode"></button>
@@ -285,8 +285,7 @@
 
     <fieldset>
       <legend>Save to the site <small>Adds it to the record and the globe</small></legend>
-      <label class="f" id="code-field" hidden>Your passcode<input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. abcd-efgh-jkmn-pqrs"><span class="code-msg" id="code-msg"></span></label>
-      <p class="code-msg ok" id="login-line" hidden></p>
+      <p class="code-msg" id="login-note" hidden>Log in from the menu to save. <button type="button" class="linklike" id="login-open">Log in</button></p>
       <button type="button" class="btn save" id="save-site">Save coffee</button>
       <p class="lookup-status save-status" id="save-status" role="status" aria-live="polite"></p>
       <button type="button" class="btn ghost copy-json" id="copy-json">Copy JSON instead</button>
@@ -744,7 +743,7 @@ async function lookupLink(){
   try {
     const r = await fetch(API + '/api/lookup?url=' + encodeURIComponent(link), {headers: CXAuth.headers()});
     const d = await r.json().catch(() => ({}));
-    if (r.status === 401){ CXAuth.clear(); showLoginField('Enter your passcode, then paste the link again.'); lookupStatus('Log in first: enter your passcode under "Save to the site" below.', true); return; }
+    if (r.status === 401){ CXAuth.clear(); if (window.CXMember) CXMember.openLogin(); lookupStatus('Log in from the menu, then paste the link again.', true); return; }
     if (!d.ok){ lookupStatus(esc(d.error || 'Could not read that page. Fill the card in by hand.'), true); return; }
 
     undoState = {card: clone(card), detected: [...detected], start: $('start').value};
@@ -856,40 +855,18 @@ function syncSave(){
   if (onSite) $('remove-site').textContent = `Remove coffee ${num2(n)} from the site`;
 }
 function saveStatus(html, bad){ const el = $('save-status'); el.classList.toggle('bad', !!bad); el.innerHTML = html; }
-function codeMsg(t, kind){ const m = $('code-msg'); m.textContent = t || ''; m.className = 'code-msg' + (kind ? ' ' + kind : ''); }
-function showLoginField(msg){
-  $('login-line').hidden = true; $('code-field').hidden = false; if (msg) codeMsg(msg, 'bad');
-  $('code').scrollIntoView({block:'center'});
-}
-function loggedIn(name){
-  $('code-field').hidden = true; $('code').value = ''; codeMsg('');
-  const l = $('login-line'); l.hidden = false;
-  l.innerHTML = 'Logged in as <b>' + esc(name) + '</b>. <button type="button" class="linklike" id="logout">Not you? Log out</button>';
-  $('logout').addEventListener('click', async () => { await CXAuth.logout(); l.hidden = true; $('code-field').hidden = false; $('code').focus(); });
-}
-// logs in with whatever is typed in the passcode box, if this device isn't logged in yet
+function syncLogin(){ $('login-note').hidden = !API || !!CXAuth.token; }
+// the login itself is in the site menu; saving and removing just need it to exist
 async function ensureLogin(){
   if (CXAuth.token) return true;
-  const v = ($('code').value || '').trim();
-  if (!v){ showLoginField('Enter your passcode to save.'); $('code').focus(); return false; }
-  const lg = await CXAuth.login(v);
-  if (!lg.ok){ showLoginField(lg.error); $('code').focus(); return false; }
-  loggedIn(lg.name); return true;
+  if (window.CXMember) CXMember.openLogin();
+  saveStatus('Log in from the menu, then try again.', true);
+  return false;
 }
 function setupCode(){
-  $('code-field').hidden = !!CXAuth.token;
-  if (CXAuth.token) CXAuth.check().then(me => { if (me.ok) loggedIn(me.name); else $('code-field').hidden = false; });
-  let ct;
-  $('code').addEventListener('input', () => {
-    clearTimeout(ct); const v = $('code').value.trim();
-    if (!API || v.replace(/[^a-z0-9]/gi, '').length !== 16){ codeMsg(''); return; }
-    codeMsg('Checking…');
-    ct = setTimeout(async () => {
-      if ($('code').value.trim() !== v) return;
-      const lg = await CXAuth.login(v);
-      if (lg.ok) loggedIn(lg.name); else codeMsg(lg.error, 'bad');
-    }, 300);
-  });
+  syncLogin();
+  window.addEventListener('cx-auth', syncLogin);
+  $('login-open').addEventListener('click', () => window.CXMember && CXMember.openLogin());
 }
 async function saveToSite(replace){
   if (!API){ saveStatus('Saving isn\'t set up on this page. Use Copy JSON instead.', true); return; }
@@ -902,10 +879,10 @@ async function saveToSite(replace){
   btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = 'Saving…';
   saveStatus('<span class="spin" aria-hidden="true"></span>Saving to the site…');
   try {
-    if (!(await ensureLogin())){ saveStatus(''); return; }
+    if (!(await ensureLogin())) return;
     const res = await fetch(API + '/api/coffees', {method:'POST', headers: CXAuth.headers({'Content-Type':'application/json'}), body: JSON.stringify(body)});
     const out = await res.json().catch(() => ({}));
-    if (res.status === 401){ CXAuth.clear(); showLoginField('Your login has run out. Enter your passcode again.'); saveStatus(''); $('code').focus(); return; }
+    if (res.status === 401){ CXAuth.clear(); if (window.CXMember) CXMember.openLogin(); saveStatus('Your login has run out. Log in from the menu, then try again.', true); return; }
     if (res.status === 409 && out.exists){
       saveStatus(`Coffee ${esc(entry.number)} is already on the site${out.name ? ' as ' + esc(out.name) : ''}. <button type="button" class="btn ghost" id="save-replace">Replace it</button><button type="button" class="btn ghost" id="save-cancel">Cancel</button>`, true);
       $('save-replace').addEventListener('click', () => saveToSite(true));
@@ -940,10 +917,10 @@ async function removeFromSite(n, withReviews){
   if (!API){ saveStatus('Removing isn\'t set up on this page.', true); return; }
   saveStatus('<span class="spin" aria-hidden="true"></span>Removing from the site…');
   try {
-    if (!(await ensureLogin())){ saveStatus(''); return; }
+    if (!(await ensureLogin())) return;
     const res = await fetch(API + '/api/coffees/remove', {method:'POST', headers: CXAuth.headers({'Content-Type':'application/json'}), body: JSON.stringify({number: n, withReviews})});
     const out = await res.json().catch(() => ({}));
-    if (res.status === 401){ CXAuth.clear(); showLoginField('Your login has run out. Enter your passcode again, then press Remove again.'); saveStatus(''); $('code').focus(); return; }
+    if (res.status === 401){ CXAuth.clear(); if (window.CXMember) CXMember.openLogin(); saveStatus('Your login has run out. Log in from the menu, then press Remove again.', true); return; }
     if (res.status === 409 && out.reviews){
       saveStatus(`Coffee ${esc(n)} has ${out.reviews} rating${out.reviews === 1 ? '' : 's'}. Removing it deletes ${out.reviews === 1 ? 'that rating' : 'those ratings'} too. <button type="button" class="btn ghost danger" id="remove-all">Remove coffee and ratings</button><button type="button" class="btn ghost" id="remove-no">Cancel</button>`, true);
       $('remove-all').addEventListener('click', () => removeFromSite(n, true));
