@@ -2,7 +2,8 @@
 //
 //   GET  /api/reviews            → { scale, reviews: [...] }   (optional ?number=01)
 //   GET  /api/reviews.csv        → CSV, one row per review     (for =IMPORTDATA in Google Sheets)
-//   POST /api/login              → { passcode } → { ok, token, name }
+//   GET  /api/members            → { members: [names] } for the log-in name picker
+//   POST /api/login              → { name, passcode } → { ok, token, name }
 //   POST /api/logout             → end this session
 //   GET  /api/me                 → { name } for the logged-in person
 //   POST /api/reviews            → save a review; one per person per coffee, saving again updates it
@@ -11,12 +12,12 @@
 //   POST /api/coffees            → save a coffee from the card maker into the GitHub repo (see coffees.js)
 //   POST /api/coffees/remove     → take a coffee off the site (and, if asked, its ratings)
 //
-// Logins: each friend has their own passcode (table reviewers, stored as a SHA-256 hash; the passcodes are long
-// and random, so a fast hash is enough). POST /api/login {passcode} swaps it for a session token, kept hashed in
+// Logins: each friend picks their name and enters their own passcode (table reviewers, stored as a SHA-256 hash; the passcodes are long
+// and random, so a fast hash is enough). POST /api/login {name, passcode} swaps them for a session token, kept hashed in
 // the sessions table and sent as "Authorization: Bearer <token>". Saving reviews and coffees, the roaster lookup and
 // the image pass-through all need a session. Reading reviews stays public, but with a session each review also
 // says whether it is yours. A review is always saved under the logged-in person's name. No signups: people are
-// added in D1 only. Wrong passcodes are rate-limited per IP.
+// added in D1 only. Wrong tries are rate-limited per IP and per name.
 
 import { lookup } from './lookup.js';
 import { saveCoffee, removeCoffee, SaveError } from './coffees.js';
@@ -37,6 +38,10 @@ export default {
 
     try {
       if (url.pathname === '/api/login' && request.method === 'POST') return await login(request, env, cors);
+      if (url.pathname === '/api/members' && request.method === 'GET') {
+        const { results } = await env.DB.prepare('SELECT name FROM reviewers WHERE active = 1 ORDER BY id').all();
+        return json({ members: results.map(r => r.name) }, 200, { ...cors, 'Cache-Control': 'public, max-age=300' });
+      }
 
       const who = await sessionReviewer(request, env);   // null when not logged in
 
@@ -154,7 +159,7 @@ async function passImage(target, cors) {
   return new Response(body, { headers: { ...cors, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' } });
 }
 
-const SESSION_DAYS = 90, MAX_FAILS = 8, FAIL_WINDOW_MS = 15 * 60 * 1000;
+const SESSION_DAYS = 90, MAX_FAILS_IP = 8, MAX_FAILS_NAME = 12, FAIL_WINDOW_MS = 15 * 60 * 1000;
 const normPass = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -173,20 +178,26 @@ async function sessionReviewer(request, env) {
   ).bind(await sha256(t), Date.now()).first();
 }
 
+const sameText = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+
 async function login(request, env, cors) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const now = Date.now();
-  const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_fails WHERE ip = ?1 AND at > ?2').bind(ip, now - FAIL_WINDOW_MS).first();
-  if (fails.n >= MAX_FAILS) {
+  const now = Date.now(), since = now - FAIL_WINDOW_MS;
+  let body = {}; try { body = await request.json(); } catch {}
+  const key = String(body.name || '').trim().toLowerCase().slice(0, 40);
+  const [byIp, byName] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM login_fails WHERE ip = ?1 AND at > ?2').bind(ip, since).first(),
+    key ? env.DB.prepare('SELECT COUNT(*) AS n FROM login_fails WHERE name = ?1 AND at > ?2').bind(key, since).first() : { n: 0 },
+  ]);
+  if (byIp.n >= MAX_FAILS_IP || byName.n >= MAX_FAILS_NAME) {
     return json({ ok: false, error: 'Too many tries. Wait 15 minutes and try again.', code: 'rate_limited' }, 429, { ...cors, 'Retry-After': '900' });
   }
-  let body = {}; try { body = await request.json(); } catch {}
   const pass = normPass(body.passcode);
-  if (pass.length !== 16) return json({ ok: false, error: "That passcode isn't right." }, 401, cors);   // half-typed, not a guess
-  const row = await env.DB.prepare('SELECT id, name FROM reviewers WHERE pass_sha256 = ?1 AND active = 1').bind(await sha256(pass)).first();
-  if (!row) {
-    await env.DB.prepare('INSERT INTO login_fails (ip, at) VALUES (?1, ?2)').bind(ip, now).run();
-    return json({ ok: false, error: "That passcode isn't right." }, 401, cors);
+  const row = key ? await env.DB.prepare('SELECT id, name, pass_sha256 FROM reviewers WHERE key = ?1 AND active = 1').bind(key).first() : null;
+  const given = await sha256(pass);
+  if (!row || pass.length !== 16 || !sameText(given, row.pass_sha256)) {
+    await env.DB.prepare('INSERT INTO login_fails (ip, at, name) VALUES (?1, ?2, ?3)').bind(ip, now, key || null).run();
+    return json({ ok: false, error: "That name and passcode don't match." }, 401, cors);
   }
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const expires = now + SESSION_DAYS * 864e5;

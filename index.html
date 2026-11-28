@@ -6,6 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <script src="assets/theme.js"></script>
 <script src="assets/config.js"></script>
+<script src="assets/auth.js"></script>
+<script defer src="assets/member.js"></script>
 <link rel="stylesheet" href="assets/round.css">
 <script src="assets/round.js"></script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -139,6 +141,7 @@
   .foot-r{display:flex;gap:20px}
 
   .view[hidden]{display:none}
+  html:not(.cx-member) a.rate{display:none}
   .fade{animation:fade .35s ease-out}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
@@ -183,8 +186,6 @@
     <nav class="site-nav" id="site-nav" aria-label="Site">
       <a href="#" data-home aria-current="page">Record</a>
       <a href="#globe" data-globe>Globe</a>
-      <a href="ratings/">Rate a coffee</a>
-      <a href="cards/">Card maker</a>
       <a href="about/">About</a>
     </nav>
     <button type="button" class="theme" data-theme-toggle aria-label="Switch to dark mode"></button>

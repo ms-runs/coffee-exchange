@@ -6,7 +6,8 @@ Saves the group's reviews in Cloudflare D1 and serves them to the site, looks up
 | --- | --- |
 | `GET /api/reviews` | `{scale, reviews:[...]}`, optional `?number=01`. Public; with a login it also returns `me` and `mine` on each review |
 | `GET /api/reviews.csv` | One row per review, for Google Sheets: `=IMPORTDATA("https://<worker>/api/reviews.csv")` |
-| `POST /api/login` | `{passcode}` → `{ok, token, name}`. The token goes in `Authorization: Bearer <token>` on later calls (90 days). Wrong passcodes: 8 per 15 minutes per IP, then 429 |
+| `GET /api/members` | `{members:[names]}` for the log-in name picker |
+| `POST /api/login` | `{name, passcode}` → `{ok, token, name}`. The token goes in `Authorization: Bearer <token>` on later calls (90 days). Wrong tries: 8 per 15 minutes per IP and 12 per name, then 429 |
 | `GET /api/me`, `POST /api/logout` | Who the token belongs to; end the session |
 | `POST /api/reviews` | Save a review (needs a login). Always saved under the logged-in person's name. One per person per coffee; saving again replaces it |
 | `POST /api/coffees` | Save a coffee from the card maker (needs a login). Commits `data/coffees.json` and the bag photo (`assets/bags/NN-name.jpg`) to `main` in one commit; Pages republishes in a minute or two. A number already on the site answers 409 unless `replace` is set. See `src/coffees.js` |
@@ -16,7 +17,7 @@ Saves the group's reviews in Cloudflare D1 and serves them to the site, looks up
 
 - Database: D1 `coffee-exchange` (id in `wrangler.toml`), table from `migrations/0001_reviews.sql` (already applied to the live database).
 - Allowed sites (CORS): ms-runs.github.io and localhost. The site is standalone (not embedded on migsousa.com).
-- Logins: each friend has a personal passcode (`migrations/0004_logins.sql`: tables `reviewers`, `sessions`, `login_fails`). Passcodes are 16 random letters and digits (shown as `abcd-efgh-jkmn-pqrs`) and only their SHA-256 is stored, so nobody can read them back. There are no signups: people exist only as rows in `reviewers`. The page's passcode box logs in once per device.
+- Logins: each friend has a personal passcode (`migrations/0004_logins.sql`: tables `reviewers`, `sessions`, `login_fails`). Passcodes are 16 random letters and digits (shown as `abcd-efgh-jkmn-pqrs`) and only their SHA-256 is stored, so nobody can read them back. There are no signups: people exist only as rows in `reviewers`. The site menu's Log in item (pick your name, enter the passcode) logs in once per device; Rate a coffee and Card maker only show in the menu once logged in, and both pages are `noindex`. `migrations/0005_login_name.sql` adds the name to the failed-tries log.
   - Add a friend: make a passcode, hash its lower-case letters and digits (`printf '%s' abcdefghjkmnpqrs | shasum -a 256`), then `INSERT INTO reviewers (name, key, pass_sha256) VALUES ('Name', 'name', '<hash>');` (`key` = lower-case name).
   - Reset a passcode: `UPDATE reviewers SET pass_sha256 = '<new hash>' WHERE key = 'name'; DELETE FROM sessions WHERE reviewer_id = (SELECT id FROM reviewers WHERE key = 'name');`
   - Lock someone out: `UPDATE reviewers SET active = 0 WHERE key = 'name';` (their sessions stop working at once).
