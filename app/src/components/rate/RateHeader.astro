@@ -1,0 +1,45 @@
+---
+import { mark } from '../../brand/mark';
+interface Props {
+  number: string; name: string; roaster: string; roasterCity: string; pickedBy: string | null;
+  seat: number | null; others: { number: string; name: string }[];
+}
+const { number, name, roaster, roasterCity, pickedBy, seat, others } = Astro.props;
+---
+<header class="rate-head">
+  <a class="back small" href={`/coffee/${number}/`}>Coffee {number}</a>
+  <div class="numrow">
+    <span class="num" aria-label={`Coffee ${number}`}>{number}</span>
+    <Fragment set:html={mark({ size: 72, coffee: 'var(--coffee)', seat })} />
+  </div>
+  <h1>{name}</h1>
+  <p class="meta small">{[roaster, roasterCity].filter(Boolean).join(', ')}{pickedBy ? ` · Picked by ${pickedBy}` : ''}</p>
+  {others.length > 0 && (
+    <details class="switch">
+      <summary>Rate a different coffee</summary>
+      <ul>
+        {others.map((c) => (
+          <li><a href={`/rate/${c.number}/`}>Coffee {c.number}, {c.name}</a></li>
+        ))}
+      </ul>
+    </details>
+  )}
+</header>
+<style>
+  .rate-head{border-top:4px solid var(--coffee);padding:16px 0 20px;border-bottom:1px solid var(--line)}
+  .back{display:inline-flex;align-items:center;min-height:var(--target);color:var(--text-2)}
+  .numrow{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .num{font-size:var(--fs-number);line-height:var(--lh-number);font-weight:600;color:var(--coffee);letter-spacing:-.04em}
+  h1{font-size:var(--fs-heading);line-height:var(--lh-heading);margin:8px 0 4px}
+  .meta{margin:0;color:var(--text-2)}
+  .switch{margin-top:12px}
+  summary{display:inline-flex;align-items:center;min-height:var(--target);padding:0 12px;margin-left:-12px;border-radius:var(--radius-control);color:var(--accent);cursor:pointer;font-size:var(--fs-small);list-style:none;transition:background var(--dur) var(--ease)}
+  summary::-webkit-details-marker{display:none}
+  summary:hover{background:var(--surface)}
+  summary::after{content:'';width:8px;height:8px;margin-left:10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform var(--dur) var(--ease)}
+  details[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+  ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px}
+  li a{display:flex;align-items:center;min-height:var(--target);padding:0 12px;margin-left:-12px;border-radius:var(--radius-control);color:var(--text);text-decoration:none;font-size:var(--fs-small)}
+  li a:hover{background:var(--surface)}
+  @media (max-width:520px){.num{font-size:84px}}
+</style>
