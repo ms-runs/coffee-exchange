@@ -1,20 +1,45 @@
 ---
 import Base from '../layouts/Base.astro';
 import CoffeeTile from '../components/CoffeeTile.astro';
-import { coffees, seatFor, nextNumber } from '../lib/seed';
+import { coffees, seatFor, nextNumber, statusOf, STATUSES } from '../lib/seed';
 const sorted = [...coffees].sort((a, b) => b.number.localeCompare(a.number));
+const present = STATUSES.filter((s) => coffees.some((c) => statusOf(c) === s));
+const labels: Record<string, string> = { draft: 'Draft', planned: 'Planned', posted: 'In the post', tasting: 'Tasting', tasted: 'Tasted', archived: 'Archived' };
 ---
 <Base>
   <h1>One table, four cities.</h1>
   <p class="lede">Sergio, Francisco, Ben and Miguel take turns picking a coffee and posting a bag to the other three. We taste it, rate it and keep the record here.</p>
+  {present.length > 0 && (
+    <div class="filter" role="group" aria-label="Filter by status">
+      <button type="button" class="f" data-filter="all" aria-pressed="true">All</button>
+      {present.map((s) => <button type="button" class="f" data-filter={s} aria-pressed="false">{labels[s]}</button>)}
+    </div>
+  )}
   <div class="grid" role="list">
     <CoffeeTile number={nextNumber()} next />
     {sorted.map((c) => (
-      <CoffeeTile number={c.number} name={c.name} roaster={c.roaster} colour={c.colour} seat={seatFor(c.pickedBy)} pickedBy={c.pickedBy} />
+      <CoffeeTile number={c.number} name={c.name} roaster={c.roaster} colour={c.colour} seat={seatFor(c.pickedBy)} pickedBy={c.pickedBy} status={statusOf(c)} />
     ))}
   </div>
+  <section id="globe" aria-label="Globe"></section>
 </Base>
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.f');
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.filter;
+    buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll<HTMLElement>('.grid .tile').forEach((t) => {
+      t.hidden = !(v === 'all' || t.classList.contains('next') || t.dataset.status === v);
+    });
+  }));
+</script>
 <style>
   .lede{max-width:40em;color:var(--text-2);margin:0 0 32px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+  .grid :global(.tile[hidden]){display:none}
+  .filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .f{min-height:var(--target);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-chip);background:transparent;color:var(--text);font:400 var(--fs-small) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .f:hover{background:var(--surface)}
+  .f[aria-pressed=true]{background:var(--surface);border-color:var(--accent);font-weight:600}
+  .f:disabled{color:var(--text-3);cursor:not-allowed}
 </style>

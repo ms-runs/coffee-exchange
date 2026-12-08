@@ -21,3 +21,20 @@ export function seatFor(name: string | null): number | null {
 }
 export const nextNumber = () =>
   String(Math.max(0, ...coffees.map((c) => parseInt(c.number, 10) || 0)) + 1).padStart(2, '0');
+
+/* ---- helpers for pages (swap for D1 queries later) ---- */
+export type Status = 'draft' | 'planned' | 'posted' | 'tasting' | 'tasted' | 'archived';
+export const STATUSES: Status[] = ['draft', 'planned', 'posted', 'tasting', 'tasted', 'archived'];
+/** A coffee's status, or null while the data carries none. */
+export const statusOf = (c: Coffee): Status | null => {
+  const s = (c as Coffee & { status?: string }).status;
+  return STATUSES.includes(s as Status) ? (s as Status) : null;
+};
+export const getCoffee = (number: string): Coffee | undefined => coffees.find((c) => c.number === number);
+export const bagUrl = (c: Coffee): string | null => (c.bagImage ? c.bagImage.replace(/^\/?assets\/bags\//, '/bags/') : null);
+export const cityFor = (personId: string) => {
+  const p = people.find((x) => x.id === personId);
+  return p ? cities.find((x) => x.id === p.city) ?? null : null;
+};
+/** Ratings per coffee; empty until the data layer lands. */
+export const ratingsFor = (_number: string): { by: string; score: number; notes: string }[] => [];

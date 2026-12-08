@@ -1,0 +1,78 @@
+---
+import Base from '../../layouts/Base.astro';
+import StatusChip from '../../components/StatusChip.astro';
+import { mark } from '../../brand/mark';
+import { coffees, getCoffee, seatFor, statusOf, bagUrl, ratingsFor } from '../../lib/seed';
+export function getStaticPaths() {
+  return coffees.map((c) => ({ params: { number: c.number } }));
+}
+const c = getCoffee(Astro.params.number as string)!;
+const status = statusOf(c);
+const bag = bagUrl(c);
+const ratings = ratingsFor(c.number);
+---
+<Base title={`Coffee ${c.number}, ${c.name}`} description={`Coffee ${c.number}: ${c.name} from ${c.roaster}${c.pickedBy ? `, picked by ${c.pickedBy}` : ''}.`}>
+  <article style={c.colour ? `--coffee:${c.colour}` : undefined} data-coffee={c.colour ?? undefined}>
+    <a class="back small" href="/">The record</a>
+    <div class="hero">
+      <div class="head">
+        <div class="numrow">
+          <span class="num" aria-label={`Coffee ${c.number}`}>{c.number}</span>
+          <Fragment set:html={mark({ size: 96, coffee: c.colour ? 'var(--coffee)' : undefined, seat: seatFor(c.pickedBy) })} />
+        </div>
+        <h1 class="name">{c.name}</h1>
+        <p class="roaster small">{c.roaster}, {c.roasterCity}</p>
+        {c.pickedBy && <p class="by">Picked by {c.pickedBy}</p>}
+        {status && <p class="st"><StatusChip status={status} /></p>}
+        {c.tastingNotes.length > 0 && <p class="notes"><span class="caption">Tasting notes</span><br />{c.tastingNotes.join(', ')}</p>}
+        <a class="button rate" href={`/rate/${c.number}/`}>Rate a coffee</a>
+      </div>
+      {bag && <img class="bag" src={bag} alt={`The bag of Coffee ${c.number}, ${c.name}`} width="480" height="480" loading="eager" />}
+    </div>
+
+    <section aria-labelledby="d-h">
+      <h2 id="d-h">Details</h2>
+      <table class="details small">
+        <tbody>
+          {c.details.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}
+          {c.link && <tr><th scope="row">Link</th><td><a href={c.link} rel="noopener">Roaster page</a></td></tr>}
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="r-h">
+      <h2 id="r-h">Ratings</h2>
+      {ratings.length === 0 ? (
+        <p class="empty">No ratings yet</p>
+      ) : (
+        <table class="details small">
+          <tbody>
+            {ratings.map((r) => <tr><th scope="row">{r.by}</th><td>{r.score}{r.notes ? `, ${r.notes}` : ''}</td></tr>)}
+          </tbody>
+        </table>
+      )}
+    </section>
+  </article>
+</Base>
+<style>
+  article{--coffee:var(--accent);max-width:880px;margin:0 auto}
+  .back{display:inline-flex;align-items:center;min-height:var(--target);color:var(--text-2)}
+  .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:32px;align-items:start;margin-bottom:40px}
+  .numrow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;max-width:360px}
+  .num{font-size:var(--fs-number);line-height:var(--lh-number);font-weight:600;letter-spacing:-.04em;color:var(--coffee)}
+  .name{font-size:var(--fs-heading);line-height:var(--lh-heading);margin:16px 0 4px}
+  .roaster{color:var(--text-2);margin:0}
+  .by{margin:8px 0 0}
+  .st{margin:12px 0 0}
+  .notes{margin:16px 0 24px}
+  .bag{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:0;background:var(--surface)}
+  section{margin-bottom:40px}
+  .details{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;border-top:1px solid var(--line)}
+  .details th,.details td{padding:12px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .details th{width:9em;font-weight:400;color:var(--text-2);padding-right:16px}
+  .empty{color:var(--text-3);margin:0}
+  @media (max-width:720px){
+    .hero{grid-template-columns:1fr}
+    .rate{position:sticky;bottom:16px;width:100%}
+  }
+</style>
