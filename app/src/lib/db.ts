@@ -110,3 +110,15 @@ export async function whoHasRated(number: string): Promise<string[]> {
   const { results } = await db().prepare('SELECT person_id FROM reviews WHERE number = ? ORDER BY created_at, id').bind(number).all<Row>();
   return results.map((r) => r.person_id as string);
 }
+
+/** Every rating as {number, personId, score}, for the record and manage pages (one query, not one per coffee). */
+export async function allRatings(): Promise<{ number: string; personId: string; score: number }[]> {
+  const { results } = await db().prepare('SELECT number, person_id, score FROM reviews ORDER BY created_at, id').all<Row>();
+  return results.map((r) => ({ number: r.number, personId: r.person_id, score: r.score }));
+}
+
+/** Names that can log in, in sign-up order (the login page's picker). */
+export async function listMembers(): Promise<string[]> {
+  const { results } = await db().prepare('SELECT name FROM reviewers WHERE active = 1 ORDER BY id').all<Row>();
+  return results.map((r) => r.name as string);
+}

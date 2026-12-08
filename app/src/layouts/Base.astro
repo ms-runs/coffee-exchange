@@ -2,8 +2,9 @@
 import '../brand/tokens.css';
 import '../brand/base.css';
 import { lockup } from '../brand/mark';
-interface Props { title?: string; description?: string; member?: boolean }
-const { title, description = 'Four friends take turns picking a coffee and posting it to the rest.', member = false } = Astro.props;
+interface Props { title?: string; description?: string; member?: boolean; noindex?: boolean }
+const { title, description = 'Four friends take turns picking a coffee and posting it to the rest.', member = false, noindex = false } = Astro.props;
+const person = Astro.locals.person;
 const fullTitle = title ? `${title} · Round` : 'Round · the record';
 const path = Astro.url.pathname;
 const links = [
@@ -25,6 +26,7 @@ const memberLinks = [
     <meta name="color-scheme" content="light dark" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -39,7 +41,14 @@ const memberLinks = [
         <nav id="site-nav" aria-label="Site">
           {links.map((l) => <a href={l.href} aria-current={l.current ? 'page' : undefined}>{l.label}</a>)}
           {member && memberLinks.map((l) => <a class="member-link" href={l.href}>{l.label}</a>)}
-          <a class="login" href="/login/">Log in</a>
+          {person ? (
+            <>
+              <span class="person-name" aria-label="Logged in as">{person.name}</span>
+              <button type="button" class="logout" id="logout">Log out</button>
+            </>
+          ) : (
+            <a class="login" href="/login/">Log in</a>
+          )}
         </nav>
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch to dark mode" title="Dark mode">
           <svg class="i-moon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.25A7.5 7.5 0 0 1 9.75 4.5a8 8 0 1 0 9.75 9.75z"/></svg>
@@ -57,6 +66,12 @@ const memberLinks = [
       <span>Whose round is it?</span>
     </footer>
     <script>
+      document.getElementById('logout')?.addEventListener('click', async (e) => {
+        const b = e.currentTarget as HTMLButtonElement;
+        b.disabled = true;
+        try { await fetch('/api/logout', { method: 'POST' }); } catch { /* fall through to reload */ }
+        location.href = '/';
+      });
       const burger = document.getElementById('burger') as HTMLButtonElement;
       const nav = document.getElementById('site-nav') as HTMLElement;
       const set = (open: boolean) => {
@@ -93,6 +108,11 @@ const memberLinks = [
   [data-theme-toggle] .i-sun{display:none}
   :root[data-theme=dark] [data-theme-toggle] .i-moon{display:none}
   :root[data-theme=dark] [data-theme-toggle] .i-sun{display:block}
+  .person-name{display:inline-flex;align-items:center;min-height:var(--target);padding:0 12px;color:var(--text-2)}
+  .logout{min-height:var(--target);padding:0 12px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text);font:400 var(--fs-body) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .logout:hover{background:var(--surface)}
+  .logout:active{background:var(--line)}
+  .logout:disabled{color:var(--text-3);cursor:not-allowed}
   .burger{display:none}
   .burger .i-close{display:none}
   .burger[aria-expanded=true] .i-menu{display:none}

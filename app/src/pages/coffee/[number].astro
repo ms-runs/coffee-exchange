@@ -2,58 +2,92 @@
 import Base from '../../layouts/Base.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { mark } from '../../brand/mark';
-import { coffees, getCoffee, seatFor, statusOf, bagUrl, ratingsFor } from '../../lib/seed';
-export function getStaticPaths() {
-  return coffees.map((c) => ({ params: { number: c.number } }));
-}
-const c = getCoffee(Astro.params.number as string)!;
-const status = statusOf(c);
-const bag = bagUrl(c);
-const ratings = ratingsFor(c.number);
+import { getCoffee, listPeople, listSeats, reviewsFor } from '../../lib/db';
+import { ratingSummary, waitingOn, waitingText } from '../../lib/logic';
+
+export const prerender = false;
+
+const member = !!Astro.locals.person;
+if (member) Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const raw = String(Astro.params.number ?? '');
+const found = /^\d{1,3}$/.test(raw) ? await getCoffee(raw.padStart(2, '0')) : null;
+// Drafts are only for members: to everyone else they do not exist.
+const c = found && (found.status !== 'draft' || member) ? found : null;
+if (!c) Astro.response.status = 404;
+
+const [people, seats, reviews] = c ? await Promise.all([listPeople(), listSeats(), reviewsFor(c.number)]) : [[], [], []];
+const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? id ?? '';
+const picker = people.find((p) => p.id === c?.pickedBy);
+const seat = seats.find((s) => s.id === picker?.seatId)?.angle ?? null;
+const summary = ratingSummary(reviews.map((r) => r.score));
+const waiting = c && c.status === 'tasting' ? waitingText(waitingOn(people, reviews.map((r) => r.personId)).map((p) => p.name)) : null;
+const bag = c?.bagImage ? `/${c.bagImage.replace(/^\//, '')}` : null;
+const brewLine = (b: Record<string, unknown>) =>
+  [b.dose !== undefined && `${b.dose} g coffee`, b.water !== undefined && `${b.water} g water`, b.temp !== undefined && `${b.temp} °C`].filter(Boolean).join(', ');
 ---
-<Base title={`Coffee ${c.number}, ${c.name}`} description={`Coffee ${c.number}: ${c.name} from ${c.roaster}${c.pickedBy ? `, picked by ${c.pickedBy}` : ''}.`}>
+{!c ? (
+  <Base member={member} title="Not found" noindex>
+    <a class="back small" href="/">The record</a>
+    <h1>That coffee is not on the record.</h1>
+  </Base>
+) : (
+<Base member={member} title={`Coffee ${c.number}, ${c.name}`} description={`Coffee ${c.number}: ${c.name} from ${c.roaster}${picker ? `, picked by ${picker.name}` : ''}.`} noindex={c.status === 'draft'}>
   <article style={c.colour ? `--coffee:${c.colour}` : undefined} data-coffee={c.colour ?? undefined}>
     <a class="back small" href="/">The record</a>
     <div class="hero">
       <div class="head">
         <div class="numrow">
           <span class="num" aria-label={`Coffee ${c.number}`}>{c.number}</span>
-          <Fragment set:html={mark({ size: 96, coffee: c.colour ? 'var(--coffee)' : undefined, seat: seatFor(c.pickedBy) })} />
+          <Fragment set:html={mark({ size: 96, coffee: c.colour ? 'var(--coffee)' : undefined, seat })} />
         </div>
         <h1 class="name">{c.name}</h1>
-        <p class="roaster small">{c.roaster}, {c.roasterCity}</p>
-        {c.pickedBy && <p class="by">Picked by {c.pickedBy}</p>}
-        {status && <p class="st"><StatusChip status={status} /></p>}
+        <p class="roaster small">{c.roaster}{c.roasterCity ? `, ${c.roasterCity}` : ''}</p>
+        {picker && <p class="by">Picked by {picker.name}</p>}
+        <p class="st"><StatusChip status={c.status} /></p>
         {c.tastingNotes.length > 0 && <p class="notes"><span class="caption">Tasting notes</span><br />{c.tastingNotes.join(', ')}</p>}
         <a class="button rate" href={`/rate/${c.number}/`}>Rate a coffee</a>
       </div>
       {bag && <img class="bag" src={bag} alt={`The bag of Coffee ${c.number}, ${c.name}`} width="480" height="480" loading="eager" />}
     </div>
 
-    <section aria-labelledby="d-h">
-      <h2 id="d-h">Details</h2>
-      <table class="details small">
-        <tbody>
-          {c.details.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}
-          {c.link && <tr><th scope="row">Link</th><td><a href={c.link} rel="noopener">Roaster page</a></td></tr>}
-        </tbody>
-      </table>
-    </section>
+    {(c.details.length > 0 || c.link) && (
+      <section aria-labelledby="d-h">
+        <h2 id="d-h">Details</h2>
+        <table class="details small">
+          <tbody>
+            {c.details.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}
+            {c.link && <tr><th scope="row">Link</th><td><a href={c.link} rel="noopener">Roaster page</a></td></tr>}
+          </tbody>
+        </table>
+      </section>
+    )}
 
     <section aria-labelledby="r-h">
       <h2 id="r-h">Ratings</h2>
-      {ratings.length === 0 ? (
+      {summary && <p class="summary tabular">{summary}</p>}
+      {waiting && <p class="waiting">{waiting}</p>}
+      {reviews.length === 0 ? (
         <p class="empty">No ratings yet</p>
       ) : (
-        <table class="details small">
-          <tbody>
-            {ratings.map((r) => <tr><th scope="row">{r.by}</th><td>{r.score}{r.notes ? `, ${r.notes}` : ''}</td></tr>)}
-          </tbody>
-        </table>
+        <ul class="ratings">
+          {reviews.map((r) => (
+            <li class="rating">
+              <p class="who"><b>{nameOf(r.personId)}</b> <span class="score tabular">{r.score} out of 10</span></p>
+              {r.verdict && <p class="verdict">{r.verdict}</p>}
+              {r.tasting.length > 0 && <p class="small meta"><span class="caption">Tasting notes</span><br />{r.tasting.join(', ')}</p>}
+              {(r.method.length > 0 || brewLine(r.brew) || r.recipe) && (
+                <p class="small meta"><span class="caption">Method</span><br />{[r.method.join(', '), brewLine(r.brew), r.recipe].filter(Boolean).join('. ')}</p>
+              )}
+              {r.notes && <p class="small meta">{r.notes}</p>}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   </article>
 </Base>
+)}
 <style>
   article{--coffee:var(--accent);max-width:880px;margin:0 auto}
   .back{display:inline-flex;align-items:center;min-height:var(--target);color:var(--text-2)}
@@ -71,6 +105,16 @@ const ratings = ratingsFor(c.number);
   .details th,.details td{padding:12px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
   .details th{width:9em;font-weight:400;color:var(--text-2);padding-right:16px}
   .empty{color:var(--text-3);margin:0}
+  .summary{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600;margin:0 0 8px;font-variant-numeric:tabular-nums}
+  .waiting{color:var(--text-2);margin:0 0 16px}
+  .ratings{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .rating{padding:16px 0;border-bottom:1px solid var(--line)}
+  .rating p{margin:0 0 4px}
+  .who{display:flex;gap:16px;align-items:baseline}
+  .who b{font-weight:600}
+  .score{color:var(--text-2)}
+  .verdict{font-size:var(--fs-body)}
+  .meta{color:var(--text-2)}
   @media (max-width:720px){
     .hero{grid-template-columns:1fr}
     .rate{position:sticky;bottom:16px;width:100%}

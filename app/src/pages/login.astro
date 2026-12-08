@@ -1,0 +1,84 @@
+---
+import Base from '../layouts/Base.astro';
+import { listMembers } from '../lib/db';
+import { safeNext } from '../lib/logic';
+
+export const prerender = false;
+
+const person = Astro.locals.person;
+const members = await listMembers();
+const next = safeNext(Astro.url.searchParams.get('next'));
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<Base title="Log in" member={!!person} noindex>
+  <div class="wrap">
+    <h1>Log in</h1>
+    {person ? (
+      <p class="lede">You are logged in as {person.name}. <a href={next}>Carry on</a></p>
+    ) : (
+      <>
+        <p class="lede">Pick your name and enter the passcode you were given. There are no sign-ups: Round is for the four of us.</p>
+        <form id="login" data-next={next} novalidate>
+          <label class="field">
+            <span class="caption">Your name</span>
+            <select name="name" required>
+              <option value="" disabled selected>Pick your name</option>
+              {members.map((m) => <option value={m}>{m}</option>)}
+            </select>
+          </label>
+          <label class="field">
+            <span class="caption">Passcode</span>
+            <input name="passcode" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+          </label>
+          <p id="error" class="error" role="alert" hidden></p>
+          <button class="button" type="submit" id="go">Log in</button>
+        </form>
+      </>
+    )}
+  </div>
+</Base>
+<script>
+  const form = document.getElementById('login') as HTMLFormElement | null;
+  if (form) {
+    const error = document.getElementById('error') as HTMLElement;
+    const go = document.getElementById('go') as HTMLButtonElement;
+    const fail = (msg: string) => { error.textContent = msg; error.hidden = false; };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      error.hidden = true;
+      const name = (form.elements.namedItem('name') as unknown as HTMLSelectElement).value;
+      const passcode = (form.elements.namedItem('passcode') as unknown as HTMLInputElement).value;
+      if (!name) return fail('Pick your name.');
+      if (!passcode.trim()) return fail('Enter your passcode.');
+      go.disabled = true;
+      go.textContent = 'Logging in';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, passcode }),
+        });
+        if (res.ok) { location.href = form.dataset.next || '/'; return; }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (res.status === 429) fail('Too many tries. Wait 15 minutes and try again.');
+        else if (res.status === 401) fail("That name and passcode don't match. Check both and try again.");
+        else fail(data.error || 'Something went wrong. Try again in a moment.');
+      } catch {
+        fail('Could not reach the server. Check your connection and try again.');
+      }
+      go.disabled = false;
+      go.textContent = 'Log in';
+    });
+  }
+</script>
+<style>
+  .wrap{max-width:420px;margin:0 auto}
+  .lede{color:var(--text-2);margin:0 0 24px}
+  form{display:flex;flex-direction:column;gap:16px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  select,input{min-height:var(--target);padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:400 var(--fs-body) var(--font)}
+  select:hover,input:hover{border-color:var(--text-3)}
+  .error{margin:0;padding:12px;border:1px solid var(--text);border-radius:var(--radius-control);background:var(--surface);font-size:var(--fs-small)}
+  .button:disabled{background:var(--text-3);cursor:not-allowed}
+  @media (max-width:720px){.button{width:100%}}
+</style>

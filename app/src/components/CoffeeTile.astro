@@ -1,15 +1,15 @@
 ---
 import { mark } from '../brand/mark';
 import StatusChip from './StatusChip.astro';
-import type { Status } from '../lib/seed';
-interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; status?: Status | null; next?: boolean }
-const { number, name, roaster, colour, seat, pickedBy, status = null, next = false } = Astro.props;
+import type { CoffeeStatus as Status } from '../lib/db';
+interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; status?: Status | null; next?: boolean; pickerName?: string | null; waiting?: string | null }
+const { number, name, roaster, colour, seat, pickedBy, status = null, next = false, pickerName = null, waiting = null } = Astro.props;
 ---
 {next ? (
   <div class="tile next" role="listitem" aria-label={`Coffee ${number}, next turn`}>
     <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, empty: true, color: 'var(--ghost)' })} /></span>
-    <span class="nm">Next turn</span>
-    <span class="rs small">Not picked yet</span>
+    <span class="nm">Whose round is it?</span>
+    <span class="rs small">{pickerName ? `${pickerName}'s turn` : 'Not picked yet'}</span>
   </div>
 ) : (
   <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined} data-coffee={colour ?? undefined} data-status={status ?? undefined}>
@@ -18,6 +18,7 @@ const { number, name, roaster, colour, seat, pickedBy, status = null, next = fal
     <span class="rs small">{roaster}</span>
     {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
     {status && <span class="st"><StatusChip status={status} /></span>}
+    {waiting && <span class="caption">{waiting}</span>}
   </a>
 )}
 <style>

@@ -1,0 +1,273 @@
+---
+import Base from '../layouts/Base.astro';
+import { mark } from '../brand/mark';
+import { listCoffees, listPeople, listSeats, listTurns, allRatings } from '../lib/db';
+import {
+  STATUSES, STATUS_LABELS, TURN_FLOW, TURN_LABELS, nextPicker, isPlaceholder, initial, turnLabel, shortDate,
+} from '../lib/logic';
+
+export const prerender = false;
+
+if (!Astro.locals.person) return Astro.redirect('/login/?next=/manage/');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const [coffees, everyone, seats, turns, ratings] = await Promise.all([
+  listCoffees({ includeDrafts: true }), listPeople(), listSeats(), listTurns(), allRatings(),
+]);
+const people = everyone.filter((p) => p.active);
+const nameOf = (id: string | null) => everyone.find((p) => p.id === id)?.name ?? id ?? '';
+const angleOf = (personId: string) => seats.find((s) => s.id === everyone.find((p) => p.id === personId)?.seatId)?.angle ?? null;
+
+const current = [...turns].reverse().find((t) => t.status !== 'done') ?? null;
+const lastTurn = turns.length ? turns[turns.length - 1] : null;
+const upNext = nextPicker(seats, everyone, lastTurn?.pickerId ?? null);
+const turnsNewestFirst = [...turns].reverse();
+const rows = [...coffees].sort((a, b) => b.number.localeCompare(a.number));
+const count = (s: string) => rows.filter((c) => c.status === s).length;
+const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === number).map((r) => r.personId));
+---
+<Base title="Manage" member noindex>
+  <h1>Manage</h1>
+  <p class="lede">Which coffees have we tasted, and who is still to rate. Changes save as you make them.</p>
+  <p id="live" class="live" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="t-h">
+    <h2 id="t-h">Turns</h2>
+    {current ? (
+      <div class="turn" data-turn-id={current.id}>
+        <p class="turn-line"><span class="caption">Whose round is it?</span><br /><b>{nameOf(current.pickerId)}'s turn</b> <span class="chip" data-status="turn">{TURN_LABELS[current.status]}</span></p>
+        <div class="seg" role="group" aria-label="Move this turn along">
+          {TURN_FLOW.map((s) => <button type="button" class="s" data-turn-status={s} aria-pressed={current.status === s}>{TURN_LABELS[s]}</button>)}
+        </div>
+      </div>
+    ) : (
+      <p class="empty">No turn is open.</p>
+    )}
+    <div class="start">
+      {upNext ? (
+        <button type="button" class="button" id="start-turn" data-picker={upNext.id} disabled={!!current}>Start {upNext.name}'s turn</button>
+      ) : (
+        <p class="empty">Give each person a seat to start a turn.</p>
+      )}
+      {current && upNext && <p class="caption">Finish the current turn first. {upNext.name} is next in seat order.</p>}
+      {!current && upNext && <p class="caption">{upNext.name} is next in seat order{lastTurn ? `, after ${nameOf(lastTurn.pickerId)}` : ''}.</p>}
+    </div>
+    {turns.length > 0 && (
+      <ul class="history small" aria-label="All turns">
+        {turnsNewestFirst.map((t) => (
+          <li><span>{turnLabel(nameOf(t.pickerId), t.createdAt)}</span><span class="caption">{TURN_LABELS[t.status]}{t.postedOn ? `, posted ${shortDate(t.postedOn)}` : ''}</span></li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section aria-labelledby="c-h">
+    <h2 id="c-h">Coffees</h2>
+    <div class="filter" role="group" aria-label="Filter by status">
+      <button type="button" class="f" data-filter="all" aria-pressed="true">All <span class="n tabular" data-count="all">{rows.length}</span></button>
+      {STATUSES.map((s) => <button type="button" class="f" data-filter={s} aria-pressed="false">{STATUS_LABELS[s]} <span class="n tabular" data-count={s}>{count(s)}</span></button>)}
+    </div>
+    <ul class="list" id="list">
+      {rows.map((c) => {
+        const rated = ratedBy(c.number);
+        return (
+          <li class="row" data-number={c.number} data-status={c.status} data-picked={c.pickedBy ?? ''} data-turn={c.turnId ?? ''} style={c.colour ? `--coffee:${c.colour}` : undefined}>
+            <span class="num">{c.number}</span>
+            <div class="info">
+              <a class="nm" href={`/coffee/${c.number}/`}>{c.name}</a>
+              <span class="caption">{c.roaster}</span>
+              <span class="tags">
+                <span class="chip" data-chip data-status={c.status}>{STATUS_LABELS[c.status]}</span>
+                <span class="chip ph" data-placeholder hidden={!isPlaceholder(c)}>Picker not confirmed</span>
+              </span>
+            </div>
+            <label class="cell"><span class="caption">Status</span>
+              <select data-field="status" data-prev={c.status}>
+                {STATUSES.map((s) => <option value={s} selected={s === c.status}>{STATUS_LABELS[s]}</option>)}
+              </select>
+            </label>
+            <label class="cell"><span class="caption">Picked by</span>
+              <select data-field="pickedBy" data-prev={c.pickedBy ?? ''}>
+                <option value="" selected={!c.pickedBy}>Not set</option>
+                {people.map((p) => <option value={p.id} selected={p.id === c.pickedBy}>{p.name}</option>)}
+              </select>
+            </label>
+            <label class="cell"><span class="caption">Turn</span>
+              <select data-field="turnId" data-prev={c.turnId ?? ''}>
+                <option value="" selected={c.turnId === null}>No turn</option>
+                {turnsNewestFirst.map((t) => <option value={t.id} selected={t.id === c.turnId}>{turnLabel(nameOf(t.pickerId), t.createdAt)}</option>)}
+              </select>
+            </label>
+            <div class="rated" role="group" aria-label="Who has rated">
+              {people.map((p) => (
+                <span class="cup" data-rated={String(rated.has(p.id))} title={`${p.name}${rated.has(p.id) ? ' has rated' : ' has not rated'}`}>
+                  <Fragment set:html={mark({ size: 24, seat: angleOf(p.id), empty: !rated.has(p.id), coffee: c.colour ?? undefined, color: rated.has(p.id) ? 'currentColor' : 'var(--ghost)', label: `${p.name} ${rated.has(p.id) ? 'has rated' : 'has not rated'}` })} />
+                  <span class="caption" aria-hidden="true">{initial(p.name)}</span>
+                </span>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+    <p class="empty" id="none" hidden>No coffees with that status.</p>
+  </section>
+</Base>
+<script>
+  const STATUS_LABELS: Record<string, string> = { draft: 'Draft', planned: 'Planned', posted: 'In the post', tasting: 'Tasting', tasted: 'Tasted', archived: 'Archived' };
+  const live = document.getElementById('live') as HTMLElement;
+  const list = document.getElementById('list') as HTMLElement;
+  const none = document.getElementById('none') as HTMLElement;
+  let filter = 'all';
+
+  const say = (msg: string, isError = false) => { live.textContent = msg; live.dataset.error = String(isError); };
+
+  async function send(url: string, body: unknown, method = 'POST'): Promise<any> {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data: any = await res.json().catch(() => ({}));
+    if (res.status === 401) { location.href = '/login/?next=/manage/'; throw new Error('Log in again to do that.'); }
+    if (!res.ok) throw new Error(data.error || 'That did not save. Try again.');
+    return data;
+  }
+
+  const rowsEl = () => [...list.querySelectorAll<HTMLElement>('.row')];
+  function refresh() {
+    let shown = 0;
+    for (const r of rowsEl()) {
+      r.hidden = !(filter === 'all' || r.dataset.status === filter);
+      if (!r.hidden) shown++;
+    }
+    none.hidden = shown > 0;
+    document.querySelectorAll<HTMLElement>('[data-count]').forEach((n) => {
+      const k = n.dataset.count!;
+      n.textContent = String(rowsEl().filter((r) => k === 'all' || r.dataset.status === k).length);
+    });
+  }
+  function paint(row: HTMLElement) {
+    const chip = row.querySelector('[data-chip]') as HTMLElement;
+    chip.dataset.status = row.dataset.status;
+    chip.textContent = STATUS_LABELS[row.dataset.status!] ?? row.dataset.status!;
+    (row.querySelector('[data-placeholder]') as HTMLElement).hidden = !(row.dataset.picked && !row.dataset.turn);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.f').forEach((b) => b.addEventListener('click', () => {
+    filter = b.dataset.filter!;
+    document.querySelectorAll('.f').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    refresh();
+  }));
+
+  list.addEventListener('change', async (e) => {
+    const sel = e.target as HTMLSelectElement;
+    const field = sel.dataset.field;
+    if (!field) return;
+    const row = sel.closest('.row') as HTMLElement;
+    const number = row.dataset.number!;
+    const prev = sel.dataset.prev ?? '';
+    const next = sel.value;
+    row.setAttribute('aria-busy', 'true');
+
+    if (field === 'status') {
+      // optimistic: show it now, roll back if the save fails
+      row.dataset.status = next;
+      paint(row); refresh();
+      sel.disabled = true;
+      try {
+        await send(`/api/coffees/${number}/status`, { status: next });
+        sel.dataset.prev = next;
+        say(`Coffee ${number} is now ${STATUS_LABELS[next].toLowerCase()}.`);
+      } catch (err) {
+        sel.value = prev; row.dataset.status = prev;
+        paint(row); refresh();
+        say(`Coffee ${number} is still ${STATUS_LABELS[prev].toLowerCase()}. ${(err as Error).message}`, true);
+      }
+    } else {
+      sel.disabled = true;
+      try {
+        const body = field === 'turnId' ? { turnId: next === '' ? null : Number(next) } : { pickedBy: next === '' ? null : next };
+        const d = await send(`/api/coffees/${number}/assign`, body);
+        row.dataset.picked = d.pickedBy ?? ''; row.dataset.turn = d.turnId ?? '';
+        const p = row.querySelector('[data-field=pickedBy]') as unknown as HTMLSelectElement;
+        const t = row.querySelector('[data-field=turnId]') as unknown as HTMLSelectElement;
+        p.value = p.dataset.prev = d.pickedBy ?? ''; t.value = t.dataset.prev = String(d.turnId ?? '');
+        paint(row);
+        say(`Coffee ${number} saved.`);
+      } catch (err) {
+        sel.value = prev;
+        say(`Coffee ${number} was not changed. ${(err as Error).message}`, true);
+      }
+    }
+    sel.disabled = false;
+    row.removeAttribute('aria-busy');
+  });
+
+  // turns: these change what the whole page shows, so reload after saving
+  document.getElementById('start-turn')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    try { await send('/api/turns', { picker: b.dataset.picker }); location.reload(); }
+    catch (err) { say((err as Error).message, true); b.disabled = false; }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-turn-status]').forEach((b) => b.addEventListener('click', async () => {
+    const id = Number((b.closest('.turn') as HTMLElement).dataset.turnId);
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    document.querySelectorAll<HTMLButtonElement>('[data-turn-status]').forEach((x) => (x.disabled = true));
+    try { await send('/api/turns', { id, status: b.dataset.turnStatus }, 'PATCH'); location.reload(); }
+    catch (err) {
+      say((err as Error).message, true);
+      document.querySelectorAll<HTMLButtonElement>('[data-turn-status]').forEach((x) => (x.disabled = false));
+    }
+  }));
+</script>
+<style>
+  .lede{max-width:40em;color:var(--text-2);margin:0 0 16px}
+  .live{min-height:1.5em;margin:0 0 8px;color:var(--text-2);font-size:var(--fs-small)}
+  .live[data-error=true]{color:var(--text);font-weight:600}
+  section{margin-top:32px}
+  .empty{color:var(--text-3);margin:0}
+  .turn{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;padding:16px;border:1px solid var(--line)}
+  .turn-line{margin:0}
+  .turn-line b{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600;margin-right:8px}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .s,.f{display:inline-flex;align-items:center;gap:6px;min-height:var(--target);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-chip);background:transparent;color:var(--text);font:400 var(--fs-small) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .s:hover,.f:hover{background:var(--surface)}
+  .s[aria-pressed=true],.f[aria-pressed=true]{background:var(--surface);border-color:var(--accent);font-weight:600}
+  .s:disabled,.f:disabled{color:var(--text-3);cursor:not-allowed}
+  .start{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0}
+  .start p{margin:0}
+  .button:disabled{background:var(--text-3);cursor:not-allowed}
+  .history{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .history li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .n{color:var(--text-2)}
+  .list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 16px;padding:16px 0 16px 12px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
+  .row[hidden]{display:none}
+  .row[aria-busy=true]{opacity:.7}
+  .row:has([data-placeholder]:not([hidden])){border-left-color:var(--accent);background:var(--surface)}
+  .num{font-size:44px;line-height:1;font-weight:600;letter-spacing:-.04em;color:var(--coffee,var(--accent))}
+  .info{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .nm{font-size:22px;line-height:1.2;font-weight:600;color:var(--text);text-decoration:none}
+  .nm:hover{text-decoration:underline}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .cell{display:flex;flex-direction:column;gap:2px;grid-column:1/-1}
+  select{min-height:var(--target);padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:400 var(--fs-small) var(--font)}
+  select:hover{border-color:var(--text-3)}
+  select:disabled{color:var(--text-3);cursor:wait}
+  .rated{display:flex;gap:8px;grid-column:1/-1}
+  .cup{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--accent)}
+  .cup[data-rated=true] .caption{color:var(--text);font-weight:600}
+  .chip{display:inline-flex;align-items:center;min-height:24px;padding:0 12px;border-radius:var(--radius-chip);border:1px solid var(--line);font-size:var(--fs-caption);line-height:1;font-weight:600;white-space:nowrap;color:var(--text-2)}
+  .chip[hidden]{display:none}
+  .chip[data-status=draft]{border-style:dashed;color:var(--text-3)}
+  .chip[data-status=planned]{background:var(--surface);color:var(--text)}
+  .chip[data-status=posted],.chip[data-status=turn]{border-color:var(--accent);color:var(--accent)}
+  .chip[data-status=tasting]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .chip[data-status=tasted]{background:var(--surface);border-color:var(--surface);color:var(--text)}
+  .chip[data-status=archived]{color:var(--text-3)}
+  .chip.ph{border-style:dashed;border-color:var(--accent);color:var(--text)}
+  @media (min-width:900px){
+    .row{grid-template-columns:72px minmax(0,1.6fr) 140px 150px 190px auto;align-items:center}
+    .cell{grid-column:auto}
+    .rated{grid-column:auto}
+  }
+</style>
