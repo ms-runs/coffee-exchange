@@ -1,0 +1,275 @@
+---
+import { AGAIN, METHODS, NOTE_GROUPS, PROFILE, QUICK_VERDICTS, roasterLists } from '../../scripts/rate-logic';
+interface Props { roasterNotes: string[]; by: string }
+const { roasterNotes, by } = Astro.props;
+const total = 6;
+const tick = '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const plus = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+---
+<form class="rate-form" id="rate-form" novalidate>
+  <p class="as small">Rating as {by}.</p>
+  <p class="draft-note small" id="draft-note" hidden role="status">
+    <span>Restored your unsaved draft.</span>
+    <button type="button" class="link" id="draft-discard">Start again</button>
+  </p>
+
+  <section aria-labelledby="h-score">
+    <p class="step caption">Step 1 of {total}</p>
+    <h2 id="h-score">Your score <span class="req">Required</span></h2>
+    <p class="hint">Out of 10, overall. Go with your gut.</p>
+    <div class="score-top">
+      <span class="score-big empty" id="score-big" aria-hidden="true"><span id="score-num">–</span><small>/10</small></span>
+      <span class="score-word small" id="score-word">Pick a number</span>
+    </div>
+    <div class="scale" id="scale" role="radiogroup" aria-label="Score out of 10" aria-describedby="err-score">
+      {Array.from({ length: 10 }, (_, i) => (
+        <button type="button" role="radio" aria-checked="false" tabindex={i === 0 ? 0 : -1} data-score={i + 1} aria-label={`${i + 1} out of 10`}>{i + 1}</button>
+      ))}
+    </div>
+    <p class="error small" id="err-score" role="alert" hidden></p>
+    <label class="field verdict" for="verdict">In a few words <span class="opt">optional</span></label>
+    <input type="text" id="verdict" maxlength="80" placeholder="Best so far, or great with milk" autocomplete="off" />
+    <div class="chips quick" id="quick" role="group" aria-label="Quick verdicts">
+      {QUICK_VERDICTS.map((q) => <button type="button" class="chip" data-quick={q} aria-pressed="false"><Fragment set:html={tick} />{q}</button>)}
+    </div>
+  </section>
+
+  <section aria-labelledby="h-notes">
+    <p class="step caption">Step 2 of {total}</p>
+    <h2 id="h-notes">What you tasted</h2>
+    <p class="hint">Tap everything you picked up. No wrong answers.</p>
+    {roasterNotes.length > 0 && (
+      <p class="from-roaster small"><span class="dot" aria-hidden="true"></span>The roaster says {roasterNotes.join(', ').toLowerCase()}. Those are marked with a dot.</p>
+    )}
+    {NOTE_GROUPS.map(([group, notes]) => (
+      <div class="group">
+        <h3>{group}</h3>
+        <div class="chips" role="group" aria-label={group}>
+          {notes.map((n) => (
+            <button type="button" class="chip" data-note={n} aria-pressed="false">
+              <Fragment set:html={tick} />{n}{roasterLists(roasterNotes, n) && <span class="dot" aria-hidden="true"></span>}{roasterLists(roasterNotes, n) && <span class="sr">, the roaster lists this</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    ))}
+    <div class="group">
+      <h3>Your own</h3>
+      <div class="chips" id="own-chips" role="group" aria-label="Your own notes">
+        <button type="button" class="chip own" id="own-add"><Fragment set:html={plus} />Add a note</button>
+      </div>
+      <div class="own-row" id="own-row" hidden>
+        <input type="text" id="own-text" maxlength="40" placeholder="Blood orange" aria-label="Your own tasting note" autocomplete="off" />
+        <button type="button" class="btn line" id="own-ok">Add</button>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-profile">
+    <p class="step caption">Step 3 of {total}</p>
+    <h2 id="h-profile">How it felt</h2>
+    <p class="hint">Tap a step on each line, or skip any you are unsure of. Tap a name to see what it means.</p>
+    <div class="profile" id="profile">
+      {PROFILE.map((p) => (
+        <div class="prow">
+          <button type="button" class="plab" aria-expanded="false" aria-controls={`pt-${p.key}`}>{p.label}<i class="i" aria-hidden="true">i</i></button>
+          <div class="steps" role="radiogroup" aria-label={p.label}>
+            {[1, 2, 3, 4, 5].map((v) => (
+              <button type="button" role="radio" aria-checked="false" tabindex={v === 1 ? 0 : -1} data-key={p.key} data-v={v}
+                aria-label={`${p.label} ${v} of 5${v === 1 ? ', ' + p.lo.toLowerCase() : v === 5 ? ', ' + p.hi.toLowerCase() : ''}`}></button>
+            ))}
+          </div>
+          <div class="ends small"><span>{p.lo}</span><span>{p.hi}</span></div>
+          <p class="ptip small" id={`pt-${p.key}`} hidden>{p.tip}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section aria-labelledby="h-brew">
+    <p class="step caption">Step 4 of {total}</p>
+    <h2 id="h-brew">How you brewed it</h2>
+    <div class="chips" id="method" role="group" aria-label="Brew method">
+      {METHODS.map((m) => <button type="button" class="chip" data-method={m} aria-pressed="false"><Fragment set:html={tick} />{m}</button>)}
+    </div>
+    <details class="more" id="more">
+      <summary>Recipe details <span class="opt">optional</span></summary>
+      <div class="recipe-grid">
+        <div class="field"><label for="b-dose">Coffee</label><span class="unit"><input type="text" inputmode="decimal" id="b-dose" placeholder="15" autocomplete="off" aria-describedby="err-dose" /><i>g</i></span><p class="error small" id="err-dose" role="alert" hidden></p></div>
+        <div class="field"><label for="b-water">Water</label><span class="unit"><input type="text" inputmode="decimal" id="b-water" placeholder="250" autocomplete="off" aria-describedby="err-water" /><i>g</i></span><p class="error small" id="err-water" role="alert" hidden></p></div>
+        <div class="ratio" aria-live="polite"><span class="caption">Ratio</span><b id="ratio">–</b></div>
+        <div class="field"><label for="b-grinder">Grinder</label><input type="text" id="b-grinder" placeholder="Comandante" autocomplete="off" /></div>
+        <div class="field"><label for="b-setting">Setting</label><input type="text" id="b-setting" placeholder="24 clicks" autocomplete="off" /></div>
+        <div class="field"><label for="b-temp">Water temperature</label><span class="unit"><input type="text" inputmode="decimal" id="b-temp" placeholder="94" autocomplete="off" aria-describedby="err-temp" /><i>°C</i></span><p class="error small" id="err-temp" role="alert" hidden></p></div>
+        <div class="field"><label for="b-time">Brew time</label><input type="text" inputmode="numeric" id="b-time" placeholder="2:30" autocomplete="off" aria-describedby="err-time" /><p class="error small" id="err-time" role="alert" hidden></p></div>
+        <div class="field wide"><label for="recipe">Anything else about the recipe</label><input type="text" id="recipe" maxlength="200" placeholder="30 s bloom, two pours" autocomplete="off" /></div>
+      </div>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-again">
+    <p class="step caption">Step 5 of {total}</p>
+    <h2 id="h-again">Would you buy a bag?</h2>
+    <div class="seg" id="again" role="group" aria-label="Would you buy a bag">
+      {AGAIN.map(([v, l]) => <button type="button" data-again={v} aria-pressed="false">{l}</button>)}
+    </div>
+  </section>
+
+  <section aria-labelledby="h-text">
+    <p class="step caption">Step 6 of {total}</p>
+    <h2 id="h-text">Your notes</h2>
+    <p class="hint">Anything else: how it changed as it cooled, with milk, what it reminded you of.</p>
+    <textarea id="text" aria-labelledby="h-text" maxlength="4000" placeholder="Write as much or as little as you like"></textarea>
+  </section>
+
+  <p class="error small form-error" id="form-error" role="alert" hidden></p>
+
+  <div class="bar" id="bar">
+    <div class="in">
+      <span class="progress small" id="progress">Pick a score to save</span>
+      <button type="submit" class="button save" id="save" disabled>
+        <span class="spin" aria-hidden="true"></span><span id="save-label">Save rating</span>
+      </button>
+    </div>
+  </div>
+</form>
+
+<section class="done" id="rate-done" hidden aria-live="polite" tabindex="-1"></section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<style is:global>
+  .rate{max-width:720px;margin:0 auto;padding-bottom:104px;--coffee-wash:color-mix(in srgb,var(--coffee) 12%,transparent)}
+  .rate .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .rate section{padding:28px 0;border-bottom:1px solid var(--line)}
+  .rate .step{margin:0 0 4px}
+  .rate h2{font-size:var(--fs-heading);line-height:var(--lh-heading);margin:0 0 4px}
+  .rate h3{font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:600;color:var(--text-2);margin:0 0 8px}
+  .rate .req,.rate .opt{font-size:var(--fs-caption);font-weight:400;color:var(--text-3);margin-left:6px}
+  .rate .hint{font-size:var(--fs-small);line-height:var(--lh-small);color:var(--text-2);margin:0 0 16px}
+  .rate .as{margin:16px 0 0;color:var(--text-2)}
+  .rate .draft-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;padding:4px 12px;background:var(--surface);border-radius:var(--radius-control)}
+  .rate .draft-note[hidden]{display:none}
+  .rate .link{min-height:var(--target);padding:0 4px;background:none;border:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer;border-radius:var(--radius-control)}
+
+  /* fields */
+  .rate input[type=text],.rate textarea{width:100%;min-height:var(--target);padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:400 var(--fs-body)/var(--lh-body) var(--font);transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+  .rate textarea{min-height:128px;padding:12px 14px;resize:vertical}
+  .rate input::placeholder,.rate textarea::placeholder{color:var(--text-3)}
+  .rate input[type=text]:hover,.rate textarea:hover{border-color:var(--text-3)}
+  .rate input[type=text]:focus-visible,.rate textarea:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+  .rate input[aria-invalid=true]{border-color:var(--error)}
+  .rate input:disabled,.rate textarea:disabled{color:var(--text-3);background:var(--surface);cursor:not-allowed}
+  .rate .field{display:flex;flex-direction:column;gap:6px}
+  .rate .field label,.rate label.field{font-size:var(--fs-caption);line-height:var(--lh-caption);color:var(--text-2)}
+  .rate label.verdict{margin:20px 0 6px;display:block}
+  .rate .error{margin:8px 0 0;color:var(--error);font-weight:600}
+  .rate .error[hidden]{display:none}
+  .rate .field .error{margin:0}
+  :root{--error:#B3261E}
+  :root[data-theme=dark]{--error:#FF8A80}
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--error:#FF8A80}}
+
+  /* chips: fully round, 44 px */
+  .rate .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .rate .chip{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:var(--target);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-chip);background:var(--bg);color:var(--text);font:400 var(--fs-small)/1 var(--font);cursor:pointer;transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease)}
+  .rate .chip:hover{border-color:var(--text-3)}
+  .rate .chip[aria-pressed=true]{border-color:var(--coffee);background:var(--coffee-wash);box-shadow:inset 0 0 0 1px var(--coffee);font-weight:600}
+  .rate .chip .tick{display:none;width:14px;height:14px;flex:none;color:var(--text)}
+  .rate .chip[aria-pressed=true] .tick{display:block}
+  .rate .chip .dot,.rate .from-roaster .dot{width:6px;height:6px;border-radius:50%;background:var(--coffee);flex:none}
+  .rate .chip.own{border-style:dashed;color:var(--accent)}
+  .rate .chip:disabled{color:var(--text-3);cursor:not-allowed;background:var(--surface)}
+  .rate .quick{margin-top:12px}
+  .rate .group + .group{margin-top:20px}
+  .rate .from-roaster{display:flex;align-items:center;gap:8px;margin:-4px 0 16px;color:var(--text-2)}
+  .rate .own-row{display:flex;gap:8px;margin-top:8px}
+  .rate .own-row[hidden]{display:none}
+
+  /* buttons */
+  .rate .button.line{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+  .rate .button.line:hover{background:var(--surface)}
+  .rate .btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--target);padding:0 20px;border-radius:var(--radius-control);font:600 var(--fs-small) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .rate .btn.line{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+  .rate .btn.line:hover{background:var(--surface)}
+  .rate .button:disabled,.rate .button[aria-busy=true]{background:var(--line);color:var(--text-3);cursor:not-allowed}
+  .rate .button[aria-busy=true]{cursor:progress}
+  .rate .button .spin{display:none;width:16px;height:16px;margin-right:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+  .rate .button[aria-busy=true] .spin{display:inline-block;animation:rate-spin var(--spin) linear infinite}
+  @keyframes rate-spin{to{transform:rotate(360deg)}}
+
+  /* score */
+  .rate .score-top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+  .rate .score-big{font-size:72px;font-weight:600;letter-spacing:-.04em;line-height:.8;color:var(--coffee)}
+  .rate .score-big small{font-size:20px;color:var(--text-3);letter-spacing:0;margin-left:4px}
+  .rate .score-big.empty{color:var(--line)}
+  .rate .score-word{color:var(--text-2)}
+  .rate .scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  .rate .scale button{min-height:52px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:600 var(--fs-body) var(--font);cursor:pointer;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+  .rate .scale button:hover{border-color:var(--text-3)}
+  .rate .scale button.on{background:var(--coffee-wash);border-color:var(--coffee)}
+  .rate .scale button[aria-checked=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .rate .scale.invalid button{border-color:var(--error)}
+
+  /* profile */
+  .rate .profile{border-top:1px solid var(--text)}
+  .rate .prow{display:grid;grid-template-columns:128px 1fr;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .rate .plab{display:inline-flex;align-items:center;gap:8px;min-height:var(--target);padding:0;background:none;border:0;color:var(--text);font:600 var(--fs-small) var(--font);cursor:pointer;border-radius:var(--radius-control);text-align:left}
+  .rate .plab .i{flex:none;display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--text-3);border-radius:50%;color:var(--text-3);font-size:11px;font-style:normal;font-weight:600;line-height:1}
+  .rate .plab:hover .i,.rate .plab[aria-expanded=true] .i{border-color:var(--accent);color:var(--accent)}
+  .rate .ptip{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:var(--radius-control);background:var(--surface)}
+  .rate .ptip[hidden]{display:none}
+  .rate .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .rate .steps button{min-height:var(--target);padding:0;border:0;border-radius:var(--radius-control);background:var(--surface);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .rate .steps button:hover{background:var(--line)}
+  .rate .steps button.on{background:var(--coffee)}
+  .rate .ends{grid-column:2;display:flex;justify-content:space-between;color:var(--text-3);margin-top:-2px}
+
+  /* recipe */
+  .rate .more{margin-top:20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .rate .more summary{display:flex;align-items:center;gap:8px;min-height:var(--target);cursor:pointer;font-weight:600;font-size:var(--fs-small);list-style:none;border-radius:var(--radius-control)}
+  .rate .more summary::-webkit-details-marker{display:none}
+  .rate .more summary::before{content:'';width:7px;height:7px;border:solid var(--text-3);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 6px 0 2px;transition:transform var(--dur) var(--ease)}
+  .rate .more[open] summary::before{transform:rotate(135deg)}
+  .rate .recipe-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;padding:8px 0 20px;align-items:start}
+  .rate .recipe-grid .wide{grid-column:1/-1}
+  .rate .unit{position:relative;display:block}
+  .rate .unit input{padding-right:34px}
+  .rate .unit i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:var(--fs-small);color:var(--text-3);pointer-events:none}
+  .rate .ratio{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-height:68px;padding-bottom:10px;color:var(--text-2)}
+  .rate .ratio b{font-size:20px;font-weight:600;color:var(--text)}
+
+  /* segmented */
+  .rate .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:var(--radius-control)}
+  .rate .seg button{min-height:var(--target);border:0;border-radius:6px;background:transparent;color:var(--text-2);font:400 var(--fs-body) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .rate .seg button:hover{background:var(--surface);color:var(--text)}
+  .rate .seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+
+  /* bottom bar */
+  .rate .form-error{margin-top:16px}
+  .rate .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
+  .rate .bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:16px}
+  .rate .progress{flex:1;color:var(--text-2)}
+  .rate .progress b{color:var(--text);font-weight:600}
+  .rate .save{min-width:160px}
+  @media (max-width:520px){
+    .rate .bar .in{flex-direction:column;align-items:stretch;gap:8px}
+    .rate .progress{text-align:center}
+    .rate .scale{grid-template-columns:repeat(5,1fr)}
+    .rate .prow{grid-template-columns:96px 1fr}
+    .rate .recipe-grid{grid-template-columns:1fr 1fr}
+    .rate .recipe-grid .ratio{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:flex-start;min-height:0;padding:0}
+  }
+
+  /* saved summary */
+  .rate .done{padding-top:24px}
+  .rate .done[hidden]{display:none}
+  .rate .done:focus{outline:none}
+  .rate .sum-head{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:end;padding:16px 0;border-top:1px solid var(--text);border-bottom:1px solid var(--line);margin-top:20px}
+  .rate .sum-head .s{grid-row:span 2;font-size:64px;font-weight:600;letter-spacing:-.04em;line-height:.8;color:var(--coffee)}
+  .rate .sum-row{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:var(--fs-small);line-height:var(--lh-small)}
+  .rate .sum-row > span:first-child{color:var(--text-2)}
+  .rate .done-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+  .rate .note{margin:20px 0 0;color:var(--text-2);font-size:var(--fs-small);max-width:56ch}
+  .rate .toast{position:fixed;left:50%;bottom:112px;transform:translate(-50%,12px);padding:10px 16px;border-radius:var(--radius-chip);background:var(--text);color:var(--bg);font-size:var(--fs-small);opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);z-index:11}
+  .rate .toast.on{opacity:1;transform:translate(-50%,0)}
+</style>

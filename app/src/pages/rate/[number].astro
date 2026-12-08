@@ -1,0 +1,85 @@
+---
+import Base from '../../layouts/Base.astro';
+import RateHeader from '../../components/rate/RateHeader.astro';
+import RateForm from '../../components/rate/RateForm.astro';
+import { getCoffee, listCoffees, listPeople, listSeats, reviewsFor } from '../../lib/db';
+import { darkenToContrast, liftForDark } from '../../brand/colour';
+import { BLUE } from '../../brand/mark';
+import { blankState, draftKey, stateFromReview } from '../../scripts/rate-logic';
+
+export const prerender = false;
+
+const raw = String(Astro.params.number ?? '');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const notFound = !/^\d{1,3}$/.test(raw);
+const number = raw.padStart(2, '0');
+
+if (!notFound) {
+  if (!Astro.locals.person) return Astro.redirect(`/login/?next=/rate/${number}/`);
+  if (raw !== number) return Astro.redirect(`/rate/${number}/`);
+}
+
+const person = Astro.locals.person;
+const coffee = !notFound && person ? await getCoffee(number) : null;
+const missing = !coffee || coffee.status === 'draft';
+if (missing) Astro.response.status = 404;
+
+let data = null as null | {
+  number: string; name: string; roaster: string; pickedBy: string | null; city: string | null;
+  by: string; draftKey: string; saved: unknown; blank: unknown; roasterNotes: string[]; today: string;
+};
+let others: { number: string; name: string }[] = [];
+let seat: number | null = null;
+let light = BLUE, dark = BLUE;
+
+if (coffee && !missing && person) {
+  const [coffees, people, seats, reviews] = await Promise.all([listCoffees(), listPeople(), listSeats(), reviewsFor(number)]);
+  others = coffees.filter((c) => c.number !== number).map((c) => ({ number: c.number, name: c.name }));
+  const picker = people.find((p) => p.id === coffee.pickedBy || p.name === coffee.pickedBy);
+  seat = seats.find((s) => s.id === picker?.seatId)?.angle ?? null;
+  const me = people.find((p) => p.id === person.id);
+  const city = seats.find((s) => s.id === me?.seatId)?.name ?? null;
+  const mine = reviews.find((r) => r.personId === person.id);
+  if (coffee.colour) {
+    light = darkenToContrast(coffee.colour);
+    dark = liftForDark(coffee.colour);
+  }
+  data = {
+    number, name: coffee.name, roaster: coffee.roaster, pickedBy: picker?.name ?? coffee.pickedBy, city,
+    by: person.name, draftKey: draftKey(person.id, number), saved: mine ? stateFromReview(mine) : null,
+    blank: blankState(), roasterNotes: coffee.tastingNotes, today: new Date().toISOString().slice(0, 10),
+  };
+}
+const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : '';
+---
+<Base title={data ? `Rate Coffee ${number}, ${data.name}` : 'Rate a coffee'} member>
+  {coffee && data ? (
+    <div class="rate" style={`--c-light:${light};--c-dark:${dark}`}>
+      <RateHeader
+        number={number} name={coffee.name} roaster={coffee.roaster} roasterCity={coffee.roasterCity}
+        pickedBy={data.pickedBy} seat={seat} others={others}
+      />
+      <div id="rate-body">
+        <RateForm roasterNotes={coffee.tastingNotes} by={person!.name} />
+      </div>
+      <script type="application/json" id="rate-data" set:html={json}></script>
+    </div>
+  ) : (
+    <div class="rate-missing">
+      <h1>No such coffee</h1>
+      <p>Coffee {raw} is not on the record yet.</p>
+      <p><a href="/">Back to the record</a></p>
+    </div>
+  )}
+</Base>
+<script>
+  import '../../scripts/rate-client';
+</script>
+<style is:global>
+  .rate{--coffee:var(--c-light,var(--accent))}
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rate{--coffee:var(--c-dark,var(--accent))}}
+  :root[data-theme=dark] .rate{--coffee:var(--c-dark,var(--accent))}
+  .rate-missing{max-width:720px;margin:0 auto}
+</style>
