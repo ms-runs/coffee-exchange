@@ -83,7 +83,7 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 ### Phase 2: parity with today (P0)
 
 - [ ] **Rate a coffee:** port the form (score, verdict, chips with roaster notes dotted, five-step profile, brew and recipe, buy again, notes), one action per screen on phones, 44 px targets, drafts saved on the phone.
-- [ ] **Card maker:** port the Swiss-grid A6 card and jsPDF export with Outfit embedded, roaster lookup, bag colour detection (3:1 on white), 4-up A4 with cut guides. Saves straight to D1 and R2 instead of Git. Add the QR code that opens the coffee's rating page.
+- [ ] **Card maker:** port the Swiss-grid A6 card and jsPDF export with Outfit embedded, roaster lookup, bag colour detection (3:1 on white), 4-up A4 with cut guides (dotted, very light `#E4E9F3`, 0.25 mm round dots every 1.2 mm, so miscuts barely show; Miguel's ask, 8 Dec 2026, live in PR #9). Saves straight to D1 and R2 instead of Git. Add the QR code that opens the coffee's rating page.
 - [ ] **Globe:** port as a component; cups at seats; "coffees we've tried" view reads from the API.
 - [ ] **Log in:** keep personal passcodes and the existing hashes (the reviewers table carries over), members-only menu items.
 - [ ] **About:** who we are, how a turn works, from the people table.
