@@ -65,7 +65,7 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 - [ ] Create the v2 D1 database (`npx wrangler d1 create round`) and put its id in `app/wrangler.jsonc`.
 - [x] Brand layer: `tokens.css`, `base.css`, Outfit 400/600 in `public/fonts`, the mark as a typed module (`src/brand/mark.ts`).
 - [x] First record page (`src/pages/index.astro`) reading today's JSON through `src/lib/seed.ts`.
-- [ ] Base layout (started in `src/layouts/Base.astro`; still needs the menu for phones, theme toggle and login): header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
+- [x] Base layout (`src/layouts/Base.astro`): header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
 - [x] D1 schema v2 (`app/db/migrations/0001_v2.sql`, `0002_auth.sql`) and `npm run db:seed`, which imports today's coffees, people and seats into local D1. Reviews still to copy from the live database.
 - [ ] Move bag photos to R2.
 - [x] Checks: `npm run check`, `npm test` (vitest: colour contrast, bag colours, the mark), CI in `.github/workflows/rebuild-ci.yml`. Card layout tests come with the card maker port.
@@ -73,21 +73,21 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 ### Phase 1: the record and managing coffees (P0)
 
 - [x] **Coffee status (API):** draft, planned, in the post, tasting, tasted, archived; drafts only visible to members (`POST /api/coffees/NN/status`).
-- [ ] **Turns:** a turn has a picker, a date posted and the coffees in it. The next turn follows the seat order (Cincinnati, New York, London, Barcelona) unless changed.
-- [ ] **Manage page** (members only): list of every coffee with its status, picker, turn and who has rated it; change status in one tap; edit or remove a coffee; mark placeholders as drafts.
-- [ ] **Who has tasted it:** each coffee shows which of the four have rated it, and the home page shows "waiting on Ben and Sergio" for coffees still being tasted.
-- [ ] **Record page:** grid of cups, number in the coffee colour, handle at the picker's seat; the empty cup for the next turn shows only when a turn is open; filter by status and picker.
-- [ ] **Coffee page:** card details, bag photo, ratings in plain numbers (no stars), average and spread.
+- [x] **Turns:** a turn has a picker, a date posted and the coffees in it. The next turn follows the seat order (Cincinnati, New York, London, Barcelona) unless changed.
+- [x] **Manage page** (members only): list of every coffee with its status, picker, turn and who has rated it; change status in one tap; edit or remove a coffee; mark placeholders as drafts.
+- [x] **Who has tasted it:** each coffee shows which of the four have rated it, and the home page shows "waiting on Ben and Sergio" for coffees still being tasted.
+- [x] **Record page:** grid of cups, number in the coffee colour, handle at the picker's seat; the empty cup for the next turn shows only when a turn is open; filter by status and picker.
+- [x] **Coffee page:** card details, bag photo, ratings in plain numbers (no stars), average and spread.
 - [ ] **Clean up placeholders:** set the real picker for 01, 02 and 03 (or move them to drafts), replace 01's retailer link with Deeper Roots' own page, add 01's bag photo, write the four bios. Needs answers from Miguel.
 
 ### Phase 2: parity with today (P0)
 
-- [ ] **Rate a coffee:** port the form (score, verdict, chips with roaster notes dotted, five-step profile, brew and recipe, buy again, notes), one action per screen on phones, 44 px targets, drafts saved on the phone.
+- [x] **Rate a coffee:** port the form (score, verdict, chips with roaster notes dotted, five-step profile, brew and recipe, buy again, notes), one action per screen on phones, 44 px targets, drafts saved on the phone.
 - [ ] **Card maker:** port the Swiss-grid A6 card and jsPDF export with Outfit embedded, roaster lookup, bag colour detection (3:1 on white), 4-up A4 with cut guides (dotted, very light `#E4E9F3`, 0.25 mm round dots every 1.2 mm, so miscuts barely show; Miguel's ask, 8 Dec 2026, live in PR #9). Saves straight to D1 and R2 instead of Git. Add the QR code that opens the coffee's rating page.
 - [ ] **Globe:** port as a component; cups at seats; "coffees we've tried" view reads from the API.
-- [ ] **Log in:** keep personal passcodes and the existing hashes (the reviewers table carries over), members-only menu items.
-- [ ] **About:** who we are, how a turn works, from the people table.
-- [ ] **CSV export** for the Google Sheet (`/api/reviews.csv`) keeps working.
+- [x] **Log in:** keep personal passcodes and the existing hashes (the reviewers table carries over), members-only menu items.
+- [x] **About:** who we are, how a turn works, from the people table.
+- [x] **CSV export** for the Google Sheet (`/api/reviews.csv`) keeps working.
 
 ### Phase 3: domain and launch (P0)
 
