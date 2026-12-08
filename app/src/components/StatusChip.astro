@@ -1,0 +1,16 @@
+---
+import type { Status } from '../lib/seed';
+interface Props { status: Status }
+const { status } = Astro.props;
+const labels: Record<Status, string> = { draft: 'Draft', planned: 'Planned', posted: 'In the post', tasting: 'Tasting', tasted: 'Tasted', archived: 'Archived' };
+---
+<span class={`chip ${status}`}>{labels[status]}</span>
+<style>
+  .chip{display:inline-flex;align-items:center;min-height:24px;padding:0 12px;border-radius:var(--radius-chip);border:1px solid var(--line);font-size:var(--fs-caption);line-height:1;font-weight:600;white-space:nowrap;color:var(--text-2);background:transparent}
+  .draft{border-style:dashed;color:var(--text-3)}
+  .planned{background:var(--surface);color:var(--text)}
+  .posted{border-color:var(--accent);color:var(--accent)}
+  .tasting{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .tasted{background:var(--surface);border-color:var(--surface);color:var(--text)}
+  .archived{color:var(--text-3)}
+</style>

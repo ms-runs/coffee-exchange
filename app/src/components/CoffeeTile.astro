@@ -1,7 +1,9 @@
 ---
 import { mark } from '../brand/mark';
-interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; next?: boolean }
-const { number, name, roaster, colour, seat, pickedBy, next = false } = Astro.props;
+import StatusChip from './StatusChip.astro';
+import type { Status } from '../lib/seed';
+interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; status?: Status | null; next?: boolean }
+const { number, name, roaster, colour, seat, pickedBy, status = null, next = false } = Astro.props;
 ---
 {next ? (
   <div class="tile next" role="listitem" aria-label={`Coffee ${number}, next turn`}>
@@ -10,11 +12,12 @@ const { number, name, roaster, colour, seat, pickedBy, next = false } = Astro.pr
     <span class="rs small">Not picked yet</span>
   </div>
 ) : (
-  <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined}>
-    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, coffee: colour ?? undefined, seat })} /></span>
+  <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined} data-coffee={colour ?? undefined} data-status={status ?? undefined}>
+    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, coffee: colour ? 'var(--coffee)' : undefined, seat })} /></span>
     <span class="nm">{name}</span>
     <span class="rs small">{roaster}</span>
     {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
+    {status && <span class="st"><StatusChip status={status} /></span>}
   </a>
 )}
 <style>
@@ -24,5 +27,7 @@ const { number, name, roaster, colour, seat, pickedBy, next = false } = Astro.pr
   .n{font-size:64px;line-height:var(--lh-number);font-weight:600;letter-spacing:-.04em;color:var(--coffee,var(--accent))}
   .next .n{color:var(--text-3)}
   .nm{font-size:22px;font-weight:600;margin-top:16px}
+  .st{margin-top:8px}
+  a.tile:focus-visible{outline-offset:-2px}
   .rs{color:var(--text-2)}
 </style>

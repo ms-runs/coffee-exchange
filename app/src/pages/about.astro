@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import { mark } from '../brand/mark';
+import { people, cityFor } from '../lib/seed';
+const steps = [
+  ['Someone picks', 'One or two coffees they love, from a roaster they rate. Turns rotate between the four of us.'],
+  ['Bags go out', "A small bag to each seat, with an A6 card: the coffee's number, origin, process and tasting notes."],
+  ['Everyone tastes', 'Brew it however you like, then rate it: a score, what you tasted, how it felt and how you made it.'],
+  ['We compare', 'On a call or in voice notes. The coffee joins the record and lights up its origin on the globe.'],
+];
+const seats = people.map((p) => ({ p, city: cityFor(p.id) }));
+---
+<Base title="About" description="Four friends, four cities, one coffee a turn.">
+  <h1>A coffee club that travels by post.</h1>
+  <p class="lede"><strong>Four friends, four cities.</strong> Each turn, one of us picks a coffee from a roaster we rate and posts a small bag to the other three, with a numbered card that explains it.</p>
+  <p class="lede">We each brew it our own way, rate it here and compare notes on a call or in voice notes. Over time it builds into the record of every coffee we have shared and where it came from.</p>
+
+  <section aria-labelledby="who-h">
+    <h2 id="who-h">The four seats</h2>
+    <ul class="people">
+      {seats.map(({ p, city }) => (
+        <li class="person">
+          <Fragment set:html={mark({ size: 64, seat: city?.seat ?? null })} />
+          <h3>{p.name}</h3>
+          {city && <p class="small where">{city.name}</p>}
+          {p.bio && <p class="small">{p.bio}</p>}
+          {p.link && <a class="small ext" href={p.link.url} rel="noopener">{p.link.label}</a>}
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How a turn works</h2>
+    <ol class="steps">
+      {steps.map(([t, d]) => <li><b>{t}</b><span class="small">{d}</span></li>)}
+    </ol>
+  </section>
+</Base>
+<style>
+  .lede{max-width:40em;margin:0 0 16px;color:var(--text-2)}
+  .lede strong{color:var(--text);font-weight:600}
+  h1{max-width:14em;margin-bottom:24px}
+  section{margin-top:48px}
+  h2{margin-bottom:16px}
+  .people,.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 24px}
+  .person{padding:20px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+  .person h3{font-size:24px;line-height:1.15;font-weight:600;margin:8px 0 0}
+  .person p{margin:0}
+  .where{color:var(--text-2)}
+  .ext{display:inline-flex;align-items:center;min-height:var(--target)}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 32px}
+  .steps li{counter-increment:s;padding:16px 0 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+  .steps li::before{content:counter(s,decimal-leading-zero);font-size:40px;font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--accent);margin-bottom:10px}
+  .steps span{color:var(--text-2)}
+</style>
