@@ -2,18 +2,28 @@
 
 Work in progress on the `rebuild` branch. The current site at the repo root stays live on GitHub Pages until this one reaches parity. Plan: [`docs/rebuild/ROADMAP.md`](../docs/rebuild/ROADMAP.md). Brand: [`docs/rebuild/BRAND.md`](../docs/rebuild/BRAND.md).
 
-## Proposed stack (to confirm)
+## Stack (chosen 8 Dec 2026)
 
 Astro + TypeScript, deployed as one Cloudflare Worker that serves the pages and the API. D1 for all data, R2 for bag photos. Free tier, no Supabase.
 
-## Proposed layout
+## Running it
+
+```sh
+cd app
+npm install
+npm run dev      # http://localhost:4321
+npm run check    # type check
+npm run build
+```
+
+## Layout (the parts not built yet are planned)
 
 ```
 app/
   astro.config.mjs        Cloudflare adapter
-  wrangler.toml           D1 + R2 bindings (reuses the coffee-exchange D1 database)
+  wrangler.jsonc          D1 (new 'round' database, separate from the live v1 one) + R2 bindings
   db/
-    schema.sql            v2 data model (draft)
+    migrations/0001_v2.sql  v2 data model (draft)
     migrate-v1.ts         copies data/*.json and v1 reviews into v2 tables
   public/
     fonts/                Outfit 400/600 (from assets/fonts)

@@ -2,7 +2,7 @@
 
 Written 8 Dec 2026. This plans the replacement for the current Round site (`ms-runs/coffee-exchange`, live at https://ms-runs.github.io/coffee-exchange/). Nothing in the current site is deleted or changed by this plan: the new build lives in `app/` on the `rebuild` branch until it is ready to take over.
 
-Brand rules for the new build: [`BRAND.md`](BRAND.md). Data model draft: [`../../app/db/schema.sql`](../../app/db/schema.sql).
+Brand rules for the new build: [`BRAND.md`](BRAND.md). Data model draft: [`../../app/db/migrations/0001_v2.sql`](../../app/db/migrations/0001_v2.sql).
 
 ## 1. What exists today
 
@@ -48,7 +48,7 @@ Brand rules for the new build: [`BRAND.md`](BRAND.md). Data model draft: [`../..
 
 | Decision | Recommendation | Why |
 | --- | --- | --- |
-| Stack | Astro + TypeScript, deployed as one Cloudflare Worker that serves the pages and the API | Shared layouts and components stop the copy-paste between pages; Astro outputs plain HTML so pages stay fast; the existing vanilla JS (mark, globe, card layout) moves in as modules with little change |
+| Stack | **Chosen 8 Dec 2026:** Astro + TypeScript, deployed as one Cloudflare Worker that serves the pages and the API | Shared layouts and components stop the copy-paste between pages; Astro outputs plain HTML so pages stay fast; the existing vanilla JS (mark, globe, card layout) moves in as modules with little change |
 | Data | Everything in D1 (people, seats, turns, coffees, reviews); bag photos in R2 | One source of truth, no GitHub token, edits show instantly, and status becomes a column |
 | Hosting | Stay on free Cloudflare; no Supabase | Same constraint as before; Worker, D1 and R2 free tiers cover a group of four many times over |
 | Domain | Buy through Cloudflare Registrar (at-cost pricing) and point it at the Worker | See section 5 |
@@ -60,10 +60,12 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 
 ### Phase 0: set up (P0)
 
-- [ ] Confirm the stack and the data decisions above.
-- [ ] Scaffold Astro + TypeScript in `app/`, with the Cloudflare adapter, Wrangler config, and `npm run dev` that serves pages and API together.
-- [ ] Brand layer: `app/src/brand/tokens.css` (started), Outfit 400/600 self-hosted, the mark as a typed module (`mark`, `lockup`, `drawCup`) ported from `assets/round.js`.
-- [ ] Base layout: header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
+- [x] Confirm the stack (Astro + TypeScript on Cloudflare, chosen 8 Dec 2026).
+- [x] Scaffold Astro 7 + TypeScript (strict) in `app/` with `@astrojs/cloudflare` 14 and `wrangler.jsonc`. `npm run dev`, `npm run build`, `npm run check` work.
+- [ ] Create the v2 D1 database (`npx wrangler d1 create round`) and put its id in `app/wrangler.jsonc`.
+- [x] Brand layer: `tokens.css`, `base.css`, Outfit 400/600 in `public/fonts`, the mark as a typed module (`src/brand/mark.ts`).
+- [x] First record page (`src/pages/index.astro`) reading today's JSON through `src/lib/seed.ts`.
+- [ ] Base layout (started in `src/layouts/Base.astro`; still needs the menu for phones, theme toggle and login): header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
 - [ ] D1 schema v2 from `app/db/schema.sql`, with a migration script that copies today's coffees, people, seats and reviews across.
 - [ ] Move bag photos to R2.
 - [ ] Basic checks: type check, a few unit tests for colour contrast, seat angles and the card layout, and a CI workflow.
@@ -139,8 +141,7 @@ Run the trademark search before buying, and buying needs a Cloudflare account wi
 
 ## 6. Open questions for Miguel
 
-1. Stack: go with Astro + TypeScript on Cloudflare, or stay with plain JS?
-2. Who really picked 01, 02 and 03, and in which turns? Or should they go to drafts?
-3. Which domain?
-4. Turn length: monthly or quarterly?
-5. Should Sergio's Cafecito journal feed into the record?
+1. Who really picked 01, 02 and 03, and in which turns? Or should they go to drafts?
+2. Which domain?
+3. Turn length: monthly or quarterly?
+4. Should Sergio's Cafecito journal feed into the record?

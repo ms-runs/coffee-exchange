@@ -1,0 +1,36 @@
+---
+import '../brand/tokens.css';
+import '../brand/base.css';
+import { lockup } from '../brand/mark';
+interface Props { title?: string; description?: string }
+const { title, description = 'Four friends take turns picking a coffee and posting it to the rest.' } = Astro.props;
+const fullTitle = title ? `${title} · Round` : 'Round · the record';
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/Outfit-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Outfit-600.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline>
+      try { const t = localStorage.getItem('cx-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="home" href="/" set:html={lockup({ height: 30, label: 'Round, home' })} />
+      <nav aria-label="Site">
+        <a href="/">The record</a>
+        <a href="/about/">About</a>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer class="site-footer">Whose round is it?</footer>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import CoffeeTile from '../components/CoffeeTile.astro';
+import { coffees, seatFor, nextNumber } from '../lib/seed';
+const sorted = [...coffees].sort((a, b) => b.number.localeCompare(a.number));
+---
+<Base>
+  <h1>One table, four cities.</h1>
+  <p class="lede">Sergio, Francisco, Ben and Miguel take turns picking a coffee and posting a bag to the other three. We taste it, rate it and keep the record here.</p>
+  <div class="grid" role="list">
+    <CoffeeTile number={nextNumber()} next />
+    {sorted.map((c) => (
+      <CoffeeTile number={c.number} name={c.name} roaster={c.roaster} colour={c.colour} seat={seatFor(c.pickedBy)} pickedBy={c.pickedBy} />
+    ))}
+  </div>
+</Base>
+<style>
+  .lede{max-width:40em;color:var(--text-2);margin:0 0 32px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+</style>

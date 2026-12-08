@@ -1,0 +1,28 @@
+---
+import { mark } from '../brand/mark';
+interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; next?: boolean }
+const { number, name, roaster, colour, seat, pickedBy, next = false } = Astro.props;
+---
+{next ? (
+  <div class="tile next" role="listitem" aria-label={`Coffee ${number}, next turn`}>
+    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, empty: true, color: 'var(--ghost)' })} /></span>
+    <span class="nm">Next turn</span>
+    <span class="rs small">Not picked yet</span>
+  </div>
+) : (
+  <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined}>
+    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, coffee: colour ?? undefined, seat })} /></span>
+    <span class="nm">{name}</span>
+    <span class="rs small">{roaster}</span>
+    {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
+  </a>
+)}
+<style>
+  .tile{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:var(--radius-tile);color:var(--text);text-decoration:none;min-height:200px}
+  a.tile:hover{background:var(--surface)}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:auto}
+  .n{font-size:64px;line-height:var(--lh-number);font-weight:600;letter-spacing:-.04em;color:var(--coffee,var(--accent))}
+  .next .n{color:var(--text-3)}
+  .nm{font-size:22px;font-weight:600;margin-top:16px}
+  .rs{color:var(--text-2)}
+</style>
