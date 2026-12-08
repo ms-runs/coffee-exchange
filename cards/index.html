@@ -303,6 +303,7 @@
 /* ---------- constants (from docs/card-design-spec.md) ---------- */
 const W = 397, H = 559, M = 40;           // A6 in CSS px at 96 dpi, margin
 const INK = '#10162A', INK2 = '#46506A', RULE = '#C5CEE2', PH = '#E9EEF8', BLUE = '#1A3FA0';
+const CUT = '#E4E9F3';   // A4 cut guides: lighter than RULE on purpose
 const PX_MM = 25.4 / 96;                  // px → mm
 const CAP = 0.70, DIGIT = 0.714;          // Outfit cap / figure height (em)
 // the Round lockup as outlines (Outfit SemiBold "Round" beside the cup, small cut), in units of a 144-wide cup centred on 0,0
@@ -506,9 +507,11 @@ function downloadA4(){
   for (let p = 0; p < sheet.length; p += 4){
     if (p) doc.addPage();
     sheet.slice(p, p+4).forEach((c,i) => drawPDF(doc, c, (i%2)*105, Math.floor(i/2)*148));
-    // faint cut guides at the shared card edges
-    doc.setDrawColor('#C5CEE2'); doc.setLineWidth(0.1);
-    doc.line(105, 0, 105, 296); doc.line(0, 148, 210, 148);
+    // dotted cut guides at the shared card edges, very light so a slightly-off cut barely shows
+    doc.setDrawColor(CUT); doc.setLineWidth(0.25); doc.setLineCap('round');
+    doc.setLineDashPattern([0, 1.2], 0);
+    doc.line(105, 0, 105, 297); doc.line(0, 148, 210, 148);
+    doc.setLineDashPattern([], 0); doc.setLineCap('butt');
   }
   doc.setProperties({title:'Round cards'});
   doc.save('coffee-cards-a4.pdf');
