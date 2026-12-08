@@ -6,6 +6,7 @@
     "dev": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro dev",
     "build": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro build && wrangler dev",
+    "test": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false vitest run",
     "check": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro check",
     "deploy": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro build && wrangler deploy",
     "generate-types": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false wrangler types"
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
     "wrangler": "^4.172.0"
   }
 }
