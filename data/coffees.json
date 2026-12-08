@@ -1,6 +1,42 @@
 {
   "coffees": [
     {
+      "number": "01",
+      "name": "Companion",
+      "roaster": "Little Wolf Coffee",
+      "roasterCity": "Ipswich, MA",
+      "pickedBy": "Miguel",
+      "colour": "#2E99EB",
+      "origins": [
+        "Colombia"
+      ],
+      "details": [
+        [
+          "Origin",
+          "Colombia"
+        ],
+        [
+          "Blend",
+          "60% washed Colombia / 40% natural Colombia, Willow"
+        ],
+        [
+          "Roast",
+          "Light–medium"
+        ],
+        [
+          "Style",
+          "Espresso or drip"
+        ]
+      ],
+      "tastingNotes": [
+        "Berry",
+        "chocolate",
+        "creamy"
+      ],
+      "bagImage": "assets/bags/02-companion.jpg",
+      "link": "https://littlewolf.coffee/products/companion-blend-subscription"
+    },
+    {
       "number": "02",
       "name": "Companion",
       "roaster": "Little Wolf Coffee",
