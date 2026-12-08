@@ -66,13 +66,13 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 - [x] Brand layer: `tokens.css`, `base.css`, Outfit 400/600 in `public/fonts`, the mark as a typed module (`src/brand/mark.ts`).
 - [x] First record page (`src/pages/index.astro`) reading today's JSON through `src/lib/seed.ts`.
 - [ ] Base layout (started in `src/layouts/Base.astro`; still needs the menu for phones, theme toggle and login): header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
-- [ ] D1 schema v2 from `app/db/schema.sql`, with a migration script that copies today's coffees, people, seats and reviews across.
+- [x] D1 schema v2 (`app/db/migrations/0001_v2.sql`, `0002_auth.sql`) and `npm run db:seed`, which imports today's coffees, people and seats into local D1. Reviews still to copy from the live database.
 - [ ] Move bag photos to R2.
-- [ ] Basic checks: type check, a few unit tests for colour contrast, seat angles and the card layout, and a CI workflow.
+- [x] Checks: `npm run check`, `npm test` (vitest: colour contrast, bag colours, the mark), CI in `.github/workflows/rebuild-ci.yml`. Card layout tests come with the card maker port.
 
 ### Phase 1: the record and managing coffees (P0)
 
-- [ ] **Coffee status:** draft, planned, in the post, tasting, tasted. Drafts are only visible to logged-in members.
+- [x] **Coffee status (API):** draft, planned, in the post, tasting, tasted, archived; drafts only visible to members (`POST /api/coffees/NN/status`).
 - [ ] **Turns:** a turn has a picker, a date posted and the coffees in it. The next turn follows the seat order (Cincinnati, New York, London, Barcelona) unless changed.
 - [ ] **Manage page** (members only): list of every coffee with its status, picker, turn and who has rated it; change status in one tap; edit or remove a coffee; mark placeholders as drafts.
 - [ ] **Who has tasted it:** each coffee shows which of the four have rated it, and the home page shows "waiting on Ben and Sergio" for coffees still being tasted.
