@@ -1,48 +1,6 @@
 {
   "coffees": [
     {
-      "number": "01",
-      "name": "Alchemy",
-      "roaster": "Deeper Roots Coffee",
-      "roasterCity": "Cincinnati, OH",
-      "pickedBy": "Miguel",
-      "colour": "#AE8803",
-      "origins": [
-        "Brazil",
-        "Ethiopia",
-        "Guatemala"
-      ],
-      "details": [
-        [
-          "Origin",
-          "Brazil, Ethiopia, Guatemala"
-        ],
-        [
-          "Process",
-          "Washed and natural"
-        ],
-        [
-          "Roast",
-          "Medium"
-        ],
-        [
-          "Style",
-          "Espresso blend"
-        ],
-        [
-          "Trade",
-          "Direct trade"
-        ]
-      ],
-      "tastingNotes": [
-        "Cherry",
-        "toffee",
-        "chocolate"
-      ],
-      "bagImage": null,
-      "link": "https://www.seattlecoffeegear.com/products/deeper-roots-coffee-alchemy-espresso"
-    },
-    {
       "number": "02",
       "name": "Companion",
       "roaster": "Little Wolf Coffee",
