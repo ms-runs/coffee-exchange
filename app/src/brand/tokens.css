@@ -1,0 +1,46 @@
+/* Round brand tokens for the new build. Source: Round brand guidelines v1.0 (Nov 2026), see docs/rebuild/BRAND.md.
+   Light is the default; dark applies with data-theme="dark" or the system setting. */
+@font-face{font-family:'Outfit';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/Outfit-400.woff2') format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/Outfit-600.woff2') format('woff2')}
+
+:root{
+  /* colour */
+  --atlantic:#1A3FA0;   /* logo, buttons, links (9.2:1 on paper) */
+  --deep-water:#0F2566; /* hover, pressed, dark panels */
+  --ink:#10162A;        /* text (17.9:1) */
+  --secondary:#46506A;  /* labels, captions (8.0:1) */
+  --muted:#6B7590;      /* hints, empty states (4.5:1). Old site used #5F6984: decide in phase 4 */
+  --rule:#C5CEE2;       /* lines, borders */
+  --spray:#E9EEF8;      /* quiet panels */
+  --paper:#FFFFFF;      /* ground */
+  --ghost:#A9B4CF;      /* empty cup rim (next turn) */
+
+  /* roles */
+  --bg:var(--paper); --surface:var(--spray); --text:var(--ink); --text-2:var(--secondary); --text-3:var(--muted);
+  --accent:var(--atlantic); --accent-press:var(--deep-water); --on-accent:#FFFFFF; --line:var(--rule);
+
+  /* type: Outfit 400 and 600 only */
+  --font:'Outfit',Arial,sans-serif;
+  --fs-number:104px; --lh-number:.9;
+  --fs-title:44px;   --lh-title:1.05;
+  --fs-heading:30px; --lh-heading:1.15;
+  --fs-body:17px;    --lh-body:1.5;
+  --fs-small:15px;   --lh-small:1.45;
+  --fs-caption:13px; --lh-caption:1.4;
+
+  /* shape and motion */
+  --radius-control:8px; --radius-chip:999px; --radius-tile:0;
+  --target:44px;
+  --ease:cubic-bezier(0,0,.2,1); --dur:240ms; --spin:1.2s;
+}
+
+@media (prefers-color-scheme: dark){ :root:not([data-theme=light]){
+  --bg:#0B1124; --surface:#151D3A; --text:#FFFFFF; --text-2:#B4BEDB; --text-3:#8E99B8;
+  --accent:#FFFFFF; --accent-press:#DDE2EC; --on-accent:#0B1124; --line:#2F3A62; --ghost:#4A5680;
+}}
+:root[data-theme=dark]{
+  --bg:#0B1124; --surface:#151D3A; --text:#FFFFFF; --text-2:#B4BEDB; --text-3:#8E99B8;
+  --accent:#FFFFFF; --accent-press:#DDE2EC; --on-accent:#0B1124; --line:#2F3A62; --ghost:#4A5680;
+}
+
+@media (prefers-reduced-motion: reduce){ :root{ --dur:0ms; --spin:0s; } }
