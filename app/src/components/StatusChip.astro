@@ -1,5 +1,5 @@
 ---
-import type { Status } from '../lib/seed';
+import type { CoffeeStatus as Status } from '../lib/db';
 interface Props { status: Status }
 const { status } = Astro.props;
 const labels: Record<Status, string> = { draft: 'Draft', planned: 'Planned', posted: 'In the post', tasting: 'Tasting', tasted: 'Tasted', archived: 'Archived' };

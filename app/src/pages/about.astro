@@ -1,16 +1,20 @@
 ---
 import Base from '../layouts/Base.astro';
 import { mark } from '../brand/mark';
-import { people, cityFor } from '../lib/seed';
+import { listPeople, listSeats } from '../lib/db';
+
+export const prerender = false;
+const member = !!Astro.locals.person;
+const [people, seatList] = await Promise.all([listPeople(), listSeats()]);
 const steps = [
   ['Someone picks', 'One or two coffees they love, from a roaster they rate. Turns rotate between the four of us.'],
   ['Bags go out', "A small bag to each seat, with an A6 card: the coffee's number, origin, process and tasting notes."],
   ['Everyone tastes', 'Brew it however you like, then rate it: a score, what you tasted, how it felt and how you made it.'],
   ['We compare', 'On a call or in voice notes. The coffee joins the record and lights up its origin on the globe.'],
 ];
-const seats = people.map((p) => ({ p, city: cityFor(p.id) }));
+const seats = people.filter((p) => p.active).map((p) => ({ p, seat: seatList.find((s) => s.id === p.seatId) ?? null }));
 ---
-<Base title="About" description="Four friends, four cities, one coffee a turn.">
+<Base member={member} title="About" description="Four friends, four cities, one coffee a turn.">
   <h1>A coffee club that travels by post.</h1>
   <p class="lede"><strong>Four friends, four cities.</strong> Each turn, one of us picks a coffee from a roaster we rate and posts a small bag to the other three, with a numbered card that explains it.</p>
   <p class="lede">We each brew it our own way, rate it here and compare notes on a call or in voice notes. Over time it builds into the record of every coffee we have shared and where it came from.</p>
@@ -18,13 +22,13 @@ const seats = people.map((p) => ({ p, city: cityFor(p.id) }));
   <section aria-labelledby="who-h">
     <h2 id="who-h">The four seats</h2>
     <ul class="people">
-      {seats.map(({ p, city }) => (
+      {seats.map(({ p, seat }) => (
         <li class="person">
-          <Fragment set:html={mark({ size: 64, seat: city?.seat ?? null })} />
+          <Fragment set:html={mark({ size: 64, seat: seat?.angle ?? null })} />
           <h3>{p.name}</h3>
-          {city && <p class="small where">{city.name}</p>}
+          {seat && <p class="small where">{seat.name}</p>}
           {p.bio && <p class="small">{p.bio}</p>}
-          {p.link && <a class="small ext" href={p.link.url} rel="noopener">{p.link.label}</a>}
+          {p.linkUrl && <a class="small ext" href={p.linkUrl} rel="noopener">{p.linkLabel ?? p.linkUrl}</a>}
         </li>
       ))}
     </ul>
