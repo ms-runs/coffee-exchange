@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import CoffeeTile from '../components/CoffeeTile.astro';
+import Globe from '../components/Globe.astro';
+import { loadGlobeSeats } from '../lib/globe-seats';
 import { listCoffees, listPeople, listSeats, currentTurn, allRatings } from '../lib/db';
 import { STATUSES, STATUS_LABELS, parseStatus, nextNumber, nextPicker, waitingOn, waitingText } from '../lib/logic';
 
@@ -9,8 +11,8 @@ export const prerender = false;
 const member = !!Astro.locals.person;
 if (member) Astro.response.headers.set('Cache-Control', 'private, no-store');
 
-const [all, people, seats, turn, ratings] = await Promise.all([
-  listCoffees({ includeDrafts: member }), listPeople(), listSeats(), currentTurn(), allRatings(),
+const [all, people, seats, turn, ratings, globeSeats] = await Promise.all([
+  listCoffees({ includeDrafts: member }), listPeople(), listSeats(), currentTurn(), allRatings(), loadGlobeSeats(),
 ]);
 const status = parseStatus(Astro.url.searchParams.get('status'), member);
 const shown = (status ? all.filter((c) => c.status === status) : all).sort((a, b) => b.number.localeCompare(a.number));
@@ -37,6 +39,8 @@ const showNext = !!turn && !status;
       {present.map((s) => <a class="f" href={`/?status=${s}`} aria-current={status === s ? 'true' : undefined}>{STATUS_LABELS[s]}</a>)}
     </nav>
   )}
+  <div class="split">
+  <div class="record">
   <div class="grid" role="list">
     {showNext && <CoffeeTile number={nextNumber(all.map((c) => c.number))} next pickerName={turnPicker?.name ?? null} />}
     {shown.map((c) => (
@@ -44,11 +48,17 @@ const showNext = !!turn && !status;
     ))}
   </div>
   {shown.length === 0 && <p class="empty">{status ? `No coffees marked ${STATUS_LABELS[status].toLowerCase()}.` : 'The record is empty.'}</p>}
-  <section id="globe" aria-label="Globe"></section>
+  </div>
+  <section id="globe" aria-label="Globe"><Globe seats={globeSeats} /></section>
+  </div>
 </Base>
 
 <style>
   .lede{max-width:40em;color:var(--text-2);margin:0 0 32px}
+  .split{display:grid;gap:32px;align-items:start}
+  .record{min-width:0}
+  #globe{scroll-margin-top:16px}
+  @media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 400px}#globe{position:sticky;top:16px}}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
   .empty{color:var(--text-3)}
   .filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
