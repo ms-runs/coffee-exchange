@@ -40,6 +40,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 	if (!/^\d{1,3}$/.test(number.trim()) || Number(number) < 1) return json({ error: 'Give the coffee a number first.' }, 400);
 
 	const key = bagKey(number.trim(), name, kind);
-	await env.BAGS.put(key, bytes, { httpMetadata: { contentType: kind === 'png' ? 'image/png' : 'image/jpeg' } });
+	const contentType = kind === 'png' ? 'image/png' : 'image/jpeg';
+	if (env.BAGS) {
+		await env.BAGS.put(key, bytes, { httpMetadata: { contentType } });
+	} else {
+		await env.DB.prepare(
+			"INSERT INTO bag_images (key, content_type, data, updated_at) VALUES (?1, ?2, ?3, datetime('now')) ON CONFLICT(key) DO UPDATE SET content_type = excluded.content_type, data = excluded.data, updated_at = excluded.updated_at",
+		).bind(key, contentType, bytes).run();
+	}
 	return json({ ok: true, key });
 };

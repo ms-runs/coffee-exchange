@@ -5,7 +5,7 @@ declare namespace Cloudflare {
 	interface Env {
 		DB: D1Database;
 		/** Bag photos: keys like 'bags/02-companion.jpg'. */
-		BAGS: R2Bucket;
+		BAGS?: R2Bucket; // optional: photos fall back to D1 (bag_images)
 		ASSETS: Fetcher;
 	}
 }

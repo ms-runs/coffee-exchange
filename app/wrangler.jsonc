@@ -12,11 +12,12 @@
 	"d1_databases": [
 		// v2 database, separate from the live v1 "coffee-exchange" database. Create with:
 		//   npx wrangler d1 create round   then paste the id here.
-		{ "binding": "DB", "database_name": "round", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "db/migrations" }
+		{ "binding": "DB", "database_name": "round", "database_id": "6cd0afe9-b61b-41d9-9694-df49a4a1d855", "migrations_dir": "db/migrations" }
 	],
+	// R2 is not enabled on the account yet, so bag photos live in D1 (table bag_images).
+	// To move them to R2 later: enable R2 in the dashboard, run  npx wrangler r2 bucket create round-bags,
+	// and add  { "binding": "BAGS", "bucket_name": "round-bags" }  to this list.
 	"r2_buckets": [
-		// Bag photos, served by GET /bags/<file>. Create with: npx wrangler r2 bucket create round-bags
-		{ "binding": "BAGS", "bucket_name": "round-bags" }
 	],
 	"observability": {
 		"enabled": true

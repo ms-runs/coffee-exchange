@@ -6,7 +6,7 @@ export const prerender = false;
 
 const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
-/** Bag photos from R2, falling back to the static files in public/bags/ (the seed photos). */
+/** Bag photos from D1 (bag_images) or R2 if bound, falling back to the static files in public/bags/ (the seed photos). */
 export const GET: APIRoute = async ({ params, request, url }) => {
 	const file = bagFile(`bags/${String(params.key ?? '')}`);
 	if (!/^[\w.-]+$/.test(file) || file.startsWith('.')) return new Response('Not found', { status: 404 });
@@ -17,7 +17,17 @@ export const GET: APIRoute = async ({ params, request, url }) => {
 	const headers = (extra: Record<string, string> = {}) => ({ 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', ...extra });
 
 	try {
-		const obj = await env.BAGS.get(`bags/${file}`);
+		const row = await env.DB.prepare('SELECT content_type, data FROM bag_images WHERE key = ?1').bind(`bags/${file}`).first<{ content_type: string; data: ArrayBuffer | number[] }>();
+		if (row) {
+			const body = row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data);
+			return new Response(body, { headers: headers({ 'Content-Type': row.content_type }) });
+		}
+	} catch {
+		/* table missing: carry on */
+	}
+
+	try {
+		const obj = env.BAGS ? await env.BAGS.get(`bags/${file}`) : null;
 		if (obj) {
 			if (request.headers.get('If-None-Match') === obj.httpEtag) return new Response(null, { status: 304, headers: headers({ ETag: obj.httpEtag }) });
 			return new Response(obj.body, { headers: headers({ ETag: obj.httpEtag }) });

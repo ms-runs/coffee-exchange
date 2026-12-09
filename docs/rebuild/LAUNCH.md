@@ -10,6 +10,8 @@ export ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false
 
 Account steps (anything with `--remote`, deploys, the domain) are yours: nobody else has the Cloudflare login. Never paste a passcode into a file, chat or issue. Only the hashes move, and only inside the scripts.
 
+> **Status 9 Dec 2026.** Done through the Cloudflare connector: D1 database `round` created (id `6cd0afe9-b61b-41d9-9694-df49a4a1d855`, already in `app/wrangler.jsonc`), migrations 0001 to 0003 applied, seats, people, the turn and Coffee 01 (Companion, picked by Miguel, in the post) loaded, the four logins and Miguel's Companion rating copied from the old database. R2 is not enabled on the account, so bag photos are stored in D1 for now (steps 2 and 5 are not needed). Next: step 6 (first deploy). The domain (steps 8 and 9) waits until the group has picked one.
+
 ## 0. Before you start
 
 - [ ] On the `rebuild` branch with everything merged: `git checkout rebuild && git pull`
