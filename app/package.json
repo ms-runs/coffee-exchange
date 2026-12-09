@@ -10,6 +10,9 @@
     "check": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro check",
     "deploy": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false astro build && wrangler deploy",
     "generate-types": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false wrangler types",
+    "db:copy-v1": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false node db/copy-v1.mjs",
+    "smoke": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false node db/smoke.mjs",
+    "db:seed:remote": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false node db/import-v1.mjs && ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false wrangler d1 execute round --remote --file db/seed.sql",
     "db:seed": "ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false node db/import-v1.mjs && ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false wrangler d1 migrations apply round --local && ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false wrangler d1 execute round --local --file db/seed.sql"
   },
   "dependencies": {
