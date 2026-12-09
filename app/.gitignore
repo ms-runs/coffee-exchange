@@ -4,3 +4,7 @@ dist/
 .wrangler/
 .dev.vars
 worker-configuration.d.ts
+
+# Output of db/copy-v1.mjs and v1 exports (contain password hashes)
+db/copy-v1.out.sql
+v1.sql
