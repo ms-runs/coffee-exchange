@@ -26,7 +26,14 @@ const nameOf = (personId: string | null): string | null => people.find((x) => x.
 const waiting = (number: string): string | null =>
   waitingText(waitingOn(people, ratings.filter((r) => r.number === number).map((r) => r.personId)).map((p) => p.name));
 
-const turnPicker = turn ? people.find((p) => p.id === turn.pickerId) : null;
+// While a turn is still open (nothing posted yet) the empty cup is that picker's; once their coffee is in the
+// post or being tasted, the empty cup belongs to whoever is next in seat order.
+const turnHasCoffee = !!turn && all.some((c) => c.turnId === turn.id);
+const turnPicker = !turn
+  ? null
+  : turn.status === 'open' && !turnHasCoffee
+    ? people.find((p) => p.id === turn.pickerId) ?? null
+    : nextPicker(seats, people, turn.pickerId);
 const showNext = !!turn && !status;
 ---
 
