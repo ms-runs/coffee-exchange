@@ -49,3 +49,7 @@ app/
       db.ts, auth.ts, lookup.ts (from worker/src), card-layout.ts (shared by preview and PDF)
   tests/                  contrast, seat angles, card layout, lookup parsing
 ```
+
+## Deploys
+
+Cloudflare Workers Builds deploys the Worker `round-app` from this folder on every push to the `rebuild` branch (build `npm run build`, deploy `npx wrangler deploy`). Address until the domain is chosen: https://round-app.migsousa2.workers.dev. Database: D1 `round`. Check a deploy with `npm run smoke -- https://round-app.migsousa2.workers.dev`.
