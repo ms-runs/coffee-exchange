@@ -82,7 +82,7 @@ const showNext = !!turn && !status;
       {shown.length === 0 && <p class="empty">{status ? `No coffees marked ${STATUS_LABELS[status].toLowerCase()}.` : 'The record is empty.'}</p>}
     </div>
     <aside class="globe-col" id="globe" aria-label="Globe">
-      <Globe seats={globeSeats} note="Each handle points to its own seat at the table." />
+      <Globe seats={globeSeats} options={{ caption: false }} note="Each handle points to its own seat at the table." />
     </aside>
   </div>
 </Base>

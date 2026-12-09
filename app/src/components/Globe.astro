@@ -58,7 +58,7 @@ const config = JSON.stringify({ seats, options: opt }).replace(/</g, '\\u003c');
   .globe .zoom .reset{visibility:hidden}
   .globe .zoom.on .reset{visibility:visible}
   .globe[data-controls='0'] .zoom,.globe[data-controls='0'] .list,.globe[data-controls='0'] .seg{display:none}
-  .globe[data-caption='0'][data-controls='0'] .cap{display:none}
+  .globe[data-caption='0'] .cap,.globe[data-controls='0'] .cap{display:none}
   .globe .list{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--text);margin-top:16px}
   .globe .list.coffee-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   .globe .list button{all:unset;cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 8px 12px 0;border-top:2px solid transparent;margin-top:-1px;transition:border-color var(--dur) var(--ease)}

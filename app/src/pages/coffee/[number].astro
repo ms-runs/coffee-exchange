@@ -1,14 +1,15 @@
 ---
 import Base from '../../layouts/Base.astro';
-import StatusChip from '../../components/StatusChip.astro';
 import { mark } from '../../brand/mark';
-import { getCoffee, listPeople, listSeats, reviewsFor } from '../../lib/db';
+import { getCoffee, listCoffees, listPeople, listSeats, reviewsFor } from '../../lib/db';
 import { bagUrl } from '../../lib/bags';
+import { brewLine } from '../../lib/brew';
+import { isMember } from '../../lib/auth';
 import { ratingSummary, waitingOn, waitingText } from '../../lib/logic';
 
 export const prerender = false;
 
-const member = !!Astro.locals.person;
+const member = await isMember(Astro.request);
 if (member) Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const raw = String(Astro.params.number ?? '');
@@ -17,107 +18,139 @@ const found = /^\d{1,3}$/.test(raw) ? await getCoffee(raw.padStart(2, '0')) : nu
 const c = found && (found.status !== 'draft' || member) ? found : null;
 if (!c) Astro.response.status = 404;
 
-const [people, seats, reviews] = c ? await Promise.all([listPeople(), listSeats(), reviewsFor(c.number)]) : [[], [], []];
-const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? id ?? '';
-const picker = people.find((p) => p.id === c?.pickedBy);
+const [people, seats, reviews, all] = c ? await Promise.all([listPeople(), listSeats(), reviewsFor(c.number), listCoffees({ includeDrafts: member })]) : [[], [], [], []];
+const person = (id: string | null) => people.find((p) => p.id === id);
+const nameOf = (id: string | null) => person(id)?.name ?? id ?? '';
+const cityOf = (id: string | null) => seats.find((s) => s.id === person(id)?.seatId)?.name ?? '';
+const picker = person(c?.pickedBy ?? null);
 const seat = seats.find((s) => s.id === picker?.seatId)?.angle ?? null;
 const summary = ratingSummary(reviews.map((r) => r.score));
 const waiting = c && c.status === 'tasting' ? waitingText(waitingOn(people, reviews.map((r) => r.personId)).map((p) => p.name)) : null;
 const bag = c?.bagImage ? bagUrl(c.bagImage, c.updatedAt) : null;
-const brewLine = (b: Record<string, unknown>) =>
-  [b.dose !== undefined && `${b.dose} g coffee`, b.water !== undefined && `${b.water} g water`, b.temp !== undefined && `${b.temp} °C`].filter(Boolean).join(', ');
+const ordered = [...all].sort((a, b) => a.number.localeCompare(b.number));
+const at = c ? ordered.findIndex((x) => x.number === c.number) : -1;
+const prev = at > 0 ? ordered[at - 1] : null;
+const next = at >= 0 && at < ordered.length - 1 ? ordered[at + 1] : null;
+const rows = (c?.details ?? []).filter(([k, v]) => k && v);
+const notes = (c?.tastingNotes ?? []).join(', ');
+const line = c ? [c.roaster, c.roasterCity, picker ? `Picked by ${picker.name}` : ''].filter(Boolean).join(' \u00b7 ') : '';
 ---
 {!c ? (
   <Base member={member} title="Not found" noindex>
-    <a class="back small" href="/">The record</a>
+    <a class="back" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>All coffees</a>
     <h1>That coffee is not on the record.</h1>
   </Base>
 ) : (
-<Base member={member} title={`Coffee ${c.number}, ${c.name}`} description={`Coffee ${c.number}: ${c.name} from ${c.roaster}${picker ? `, picked by ${picker.name}` : ''}.`} noindex={c.status === 'draft'}>
+<Base member={member} title={`${c.number} ${c.name}`} description={`Coffee ${c.number}: ${c.name} from ${c.roaster}${picker ? `, picked by ${picker.name}` : ''}.`} noindex={c.status === 'draft'}>
   <article style={c.colour ? `--coffee:${c.colour}` : undefined} data-coffee={c.colour ?? undefined}>
-    <a class="back small" href="/">The record</a>
-    <div class="hero">
-      <div class="head">
-        <div class="numrow">
-          <span class="num" aria-label={`Coffee ${c.number}`}>{c.number}</span>
-          <Fragment set:html={mark({ size: 96, coffee: c.colour ? 'var(--coffee)' : undefined, seat })} />
-        </div>
-        <h1 class="name">{c.name}</h1>
-        <p class="roaster small">{c.roaster}{c.roasterCity ? `, ${c.roasterCity}` : ''}</p>
-        {picker && <p class="by">Picked by {picker.name}</p>}
-        <p class="st"><StatusChip status={c.status} /></p>
-        {c.tastingNotes.length > 0 && <p class="notes"><span class="caption">Tasting notes</span><br />{c.tastingNotes.join(', ')}</p>}
-        <a class="button rate" href={`/rate/${c.number}/`}>Rate a coffee</a>
+    <a class="back" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>All coffees</a>
+    <div class="c-head">
+      <span class="num" role="img" aria-label={`Coffee ${c.number}`}>{c.number}</span>
+      <h1 class="name">{c.name}</h1>
+      <p class="line">{line}</p>
+      <span class="cup"><Fragment set:html={mark({ size: 120, coffee: c.colour ? 'var(--coffee)' : undefined, seat })} /></span>
+    </div>
+    {c.status !== 'tasted' && c.status !== 'draft' && <p class="status"><span class="caption">Status</span> {c.status === 'tasting' ? 'Being tasted' : c.status === 'posted' ? 'In the post' : c.status}</p>}
+    <div class="c-body">
+      <div>
+        {(rows.length > 0) && (
+          <table class="details">
+            <tbody>{rows.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody>
+          </table>
+        )}
+        {notes && <div class="notes"><small>Tasting notes</small><p>{notes}</p></div>}
       </div>
-      {bag && <img class="bag" src={bag} alt={`The bag of Coffee ${c.number}, ${c.name}`} width="480" height="480" loading="eager" />}
+      <div>
+        <div class="bag">{bag ? <img src={bag} alt={`The bag of Coffee ${c.number}, ${c.name}`} width="360" height="450" loading="eager" /> : 'No bag photo yet'}</div>
+        <div class="c-links">
+          <a href={`/globe/?coffee=${c.number}`}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.6 1.6 2.4 3.4 2.4 5.5S9.6 11.9 8 13.5C6.4 11.9 5.6 10.1 5.6 8S6.4 4.1 8 2.5z"/></svg>Show origins on the globe</a>
+          {c.link && <a href={c.link} target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12"/></svg>Roaster's page</a>}
+        </div>
+      </div>
     </div>
 
-    {(c.details.length > 0 || c.link) && (
-      <section aria-labelledby="d-h">
-        <h2 id="d-h">Details</h2>
-        <table class="details small">
-          <tbody>
-            {c.details.map(([k, v]) => <tr><th scope="row">{k}</th><td>{v}</td></tr>)}
-            {c.link && <tr><th scope="row">Link</th><td><a href={c.link} rel="noopener">Roaster page</a></td></tr>}
-          </tbody>
-        </table>
-      </section>
-    )}
-
-    <section aria-labelledby="r-h">
-      <h2 id="r-h">Ratings</h2>
-      {summary && <p class="summary tabular">{summary}</p>}
+    <section class="reviews" aria-labelledby="r-h">
+      <div class="head"><h2 id="r-h">Ratings</h2>{summary && <span class="score tabular">{summary}</span>}</div>
+      {member && <a class="button rate" href={`/rate/${c.number}/`}>Rate a coffee</a>}
       {waiting && <p class="waiting">{waiting}</p>}
       {reviews.length === 0 ? (
-        <p class="empty">No ratings yet</p>
+        <div class="empty"><p>No ratings for {c.number} yet.</p><span>Score it out of 10, tap what you tasted, say how you brewed it and add any notes.</span></div>
       ) : (
-        <ul class="ratings">
-          {reviews.map((r) => (
-            <li class="rating">
-              <p class="who"><b>{nameOf(r.personId)}</b> <span class="score tabular">{r.score} out of 10</span></p>
-              {r.verdict && <p class="verdict">{r.verdict}</p>}
-              {r.tasting.length > 0 && <p class="small meta"><span class="caption">Tasting notes</span><br />{r.tasting.join(', ')}</p>}
-              {(r.method.length > 0 || brewLine(r.brew) || r.recipe) && (
-                <p class="small meta"><span class="caption">Method</span><br />{[r.method.join(', '), brewLine(r.brew), r.recipe].filter(Boolean).join('. ')}</p>
-              )}
-              {r.notes && <p class="small meta">{r.notes}</p>}
-            </li>
-          ))}
+        <ul class="rv-list">
+          {reviews.map((r) => {
+            const meta = [r.method.join(', '), brewLine(r.brew, r.recipe)].filter(Boolean).join(' \u00b7 ');
+            return (
+              <li class="rv">
+                <span class="s tabular">{r.score}</span>
+                <span class="who">By {nameOf(r.personId)}{cityOf(r.personId) && <span> &middot; {cityOf(r.personId)}</span>}</span>
+                {r.verdict && <span class="vd">{r.verdict}</span>}
+                {meta && <span class="meta">{meta}</span>}
+                {r.tasting.length > 0 && <span class="meta">{r.tasting.join(', ')}</span>}
+                {r.notes && <p>{r.notes}</p>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
+
+    <nav class="pager" aria-label="More coffees">
+      {prev ? <a href={`/coffee/${prev.number}/`}><span>Previous</span>{prev.number} {prev.name}</a> : <span></span>}
+      {next && <a class="nx" href={`/coffee/${next.number}/`}><span>Next</span>{next.number} {next.name}</a>}
+    </nav>
   </article>
 </Base>
 )}
 <style>
-  article{--coffee:var(--accent);max-width:880px;margin:0 auto}
-  .back{display:inline-flex;align-items:center;min-height:var(--target);color:var(--text-2)}
-  .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:32px;align-items:start;margin-bottom:40px}
-  .numrow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;max-width:360px}
-  .num{font-size:var(--fs-number);line-height:var(--lh-number);font-weight:600;letter-spacing:-.04em;color:var(--coffee)}
-  .name{font-size:var(--fs-heading);line-height:var(--lh-heading);margin:16px 0 4px}
-  .roaster{color:var(--text-2);margin:0}
-  .by{margin:8px 0 0}
-  .st{margin:12px 0 0}
-  .notes{margin:16px 0 24px}
-  .bag{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:0;background:var(--surface)}
-  section{margin-bottom:40px}
-  .details{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;border-top:1px solid var(--line)}
-  .details th,.details td{padding:12px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-  .details th{width:9em;font-weight:400;color:var(--text-2);padding-right:16px}
-  .empty{color:var(--text-3);margin:0}
-  .summary{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600;margin:0 0 8px;font-variant-numeric:tabular-nums}
+  article{--coffee:var(--accent);max-width:720px;margin:0 auto}
+  .back{display:inline-flex;align-items:center;gap:6px;min-height:var(--target);font-size:var(--fs-small);margin:8px 0 12px}
+  .back svg,.c-links svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .c-head{display:grid;grid-template-columns:auto 1fr auto;gap:8px 28px;align-items:end;padding-bottom:28px}
+  .num{font-size:clamp(120px,15vw,184px);font-weight:600;letter-spacing:-.05em;line-height:.78;grid-row:span 2;font-variant-numeric:proportional-nums;color:var(--coffee)}
+  .cup{grid-column:3;grid-row:1 / span 2;align-self:start}
+  .name{font-size:clamp(32px,4vw,48px);font-weight:600;letter-spacing:-.03em;line-height:1;margin:0}
+  .line{font-size:var(--fs-body);color:var(--text-2);margin:0}
+  .status{margin:-12px 0 20px;font-size:var(--fs-small);color:var(--text-2)}
+  .c-body{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:32px;align-items:start}
+  .details{width:100%;border-collapse:collapse;border-top:1px solid var(--text);font-size:var(--fs-small);font-variant-numeric:tabular-nums}
+  .details th,.details td{text-align:left;vertical-align:top;padding:10px 0;border-bottom:1px solid var(--line);line-height:1.4}
+  .details th{width:128px;font-weight:400;color:var(--text-2);padding-right:16px}
+  .details td{font-weight:600}
+  .notes{margin-top:28px}
+  .notes small{display:block;font-size:var(--fs-caption);color:var(--text-2);margin-bottom:6px}
+  .notes p{margin:0;font-size:28px;font-weight:600;letter-spacing:-.015em;line-height:1.2}
+  .bag{background:var(--surface);border-radius:var(--radius-control);aspect-ratio:4/5;display:grid;place-items:center;overflow:hidden;color:var(--text-3);font-size:var(--fs-caption);text-align:center;padding:12px}
+  .bag img{width:100%;height:100%;object-fit:contain;display:block}
+  .c-links{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:var(--fs-small)}
+  .c-links a{display:inline-flex;align-items:center;gap:6px;min-height:var(--target)}
+  .reviews{margin-top:56px}
+  .head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 16px}
+  .head h2{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0}
+  .score{font-size:var(--fs-small);color:var(--text-2)}
+  .rate{margin:0 0 20px}
   .waiting{color:var(--text-2);margin:0 0 16px}
-  .ratings{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-  .rating{padding:16px 0;border-bottom:1px solid var(--line)}
-  .rating p{margin:0 0 4px}
-  .who{display:flex;gap:16px;align-items:baseline}
-  .who b{font-weight:600}
-  .score{color:var(--text-2)}
-  .verdict{font-size:var(--fs-body)}
-  .meta{color:var(--text-2)}
-  @media (max-width:720px){
-    .hero{grid-template-columns:1fr}
-    .rate{position:sticky;bottom:16px;width:100%}
+  .rv-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--text)}
+  .rv{display:grid;grid-template-columns:56px 1fr;gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+  .rv .s{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1;grid-row:span 5;color:var(--coffee)}
+  .rv > :not(.s){grid-column:2}
+  .rv .who{font-size:var(--fs-small);font-weight:600}
+  .rv .who span{font-weight:400;color:var(--text-2)}
+  .rv .vd{font-size:var(--fs-body);font-weight:600;letter-spacing:-.01em;margin:2px 0}
+  .rv .meta{font-size:14px;color:var(--text-2)}
+  .rv p{margin:4px 0 0;font-size:var(--fs-small);line-height:1.45}
+  .empty{border-top:1px solid var(--text);padding:20px 0 4px}
+  .empty p{margin:0 0 6px;font-size:16px}
+  .empty span{display:block;max-width:52ch;font-size:14px;color:var(--text-2);line-height:1.5}
+  .pager{display:flex;justify-content:space-between;gap:16px;margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:var(--fs-small)}
+  .pager a{display:flex;flex-direction:column;gap:2px;min-height:var(--target)}
+  .pager a span{font-size:var(--fs-caption);color:var(--text-2)}
+  .pager .nx{text-align:right;margin-left:auto}
+  @media (max-width:560px){
+    .c-head{grid-template-columns:1fr}
+    .cup{display:none}
+    .num{grid-row:auto}
+    .c-body{grid-template-columns:1fr}
+    .bag{max-width:200px}
+    .rate{position:sticky;bottom:16px;width:100%;z-index:1}
   }
 </style>
