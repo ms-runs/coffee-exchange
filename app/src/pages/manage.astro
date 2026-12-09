@@ -106,6 +106,7 @@ const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === n
                 </span>
               ))}
             </div>
+            <div class="rm"><button type="button" class="rm-btn" data-remove aria-label={`Remove coffee ${c.number} from the site`}>Remove from the site</button></div>
           </li>
         );
       })}
@@ -114,6 +115,7 @@ const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === n
   </section>
 </Base>
 <script>
+  import { removeFromSite } from '../scripts/remove-dialog';
   const STATUS_LABELS: Record<string, string> = { draft: 'Draft', planned: 'Planned', posted: 'In the post', tasting: 'Tasting', tasted: 'Tasted', archived: 'Archived' };
   const live = document.getElementById('live') as HTMLElement;
   const list = document.getElementById('list') as HTMLElement;
@@ -200,6 +202,19 @@ const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === n
     row.removeAttribute('aria-busy');
   });
 
+  list.addEventListener('click', async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
+    if (!btn) return;
+    const row = btn.closest('.row') as HTMLElement;
+    const number = row.dataset.number!;
+    const name = row.querySelector('.nm')?.textContent ?? '';
+    const r = await removeFromSite(number, name, btn);
+    if (!r.removed) return;
+    row.remove(); refresh();
+    const extra = r.removedReviews ? ` and ${r.removedReviews} ${r.removedReviews === 1 ? 'rating' : 'ratings'}` : '';
+    say(r.alreadyGone ? `Coffee ${number} was already off the site.` : `Removed coffee ${number}${extra}.`);
+  });
+
   // turns: these change what the whole page shows, so reload after saving
   document.getElementById('start-turn')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
@@ -254,6 +269,9 @@ const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === n
   select:hover{border-color:var(--text-3)}
   select:disabled{color:var(--text-3);cursor:wait}
   .rated{display:flex;gap:8px;grid-column:1/-1}
+  .rm{grid-column:1/-1}
+  .rm-btn{min-height:var(--target);padding:0 8px;margin-left:-8px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--accent);font:600 var(--fs-small) var(--font);cursor:pointer}
+  .rm-btn:hover{background:var(--surface)}
   .cup{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--accent)}
   .cup[data-rated=true] .caption{color:var(--text);font-weight:600}
   .chip{display:inline-flex;align-items:center;min-height:24px;padding:0 12px;border-radius:var(--radius-chip);border:1px solid var(--line);font-size:var(--fs-caption);line-height:1;font-weight:600;white-space:nowrap;color:var(--text-2)}
@@ -269,5 +287,6 @@ const ratedBy = (number: string) => new Set(ratings.filter((r) => r.number === n
     .row{grid-template-columns:72px minmax(0,1.6fr) 140px 150px 190px auto;align-items:center}
     .cell{grid-column:auto}
     .rated{grid-column:auto}
+    .rm{grid-column:2/-1}
   }
 </style>

@@ -9,6 +9,7 @@ import {
 import { a4Pdf, a6Pdf, loadFontData, pdfMeasure, type FontData } from '../lib/card-pdf';
 import type { Coffee } from '../lib/db';
 import type { LookupResult } from '../lib/lookup';
+import { removeFromSite } from './remove-dialog';
 
 interface PageData { coffees: (Coffee & { pickedByName: string })[]; people: string[]; next: string; origin: string; me: string }
 
@@ -53,9 +54,34 @@ async function init(d: PageData) {
     layout = build(card);
     $('paper').innerHTML = renderSvg(layout, `Card for ${card.name || 'a coffee'}`);
     const w = $('warn'); w.hidden = !layout.warnings.length; w.textContent = layout.warnings.join(' ');
-    syncContrast(); syncSave(); syncButtons();
+    syncContrast(); syncSave(); syncButtons(); syncRemove(); remember();
   }
   const changed = () => render();
+
+  /* ----- remember the last card (this browser only) ----- */
+  const KEY = 'round-cards:last';
+  let rememberT: ReturnType<typeof setTimeout> | undefined;
+  function remember() {
+    clearTimeout(rememberT);
+    rememberT = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify({ card, detected })); }
+      catch { try { localStorage.setItem(KEY, JSON.stringify({ card: { ...card, bagImage: null }, detected: [] })); } catch { /* storage full or blocked */ } }
+    }, 300);
+  }
+  function recall(): { card: CardState; detected: string[] } | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+      return v && v.card && typeof v.card.number === 'string' && Array.isArray(v.card.details) ? { card: { ...blankCard(), ...v.card }, detected: Array.isArray(v.detected) ? v.detected : [] } : null;
+    } catch { return null; }
+  }
+
+  /* ----- remove from the site ----- */
+  const onRecord = () => coffees.find((c) => c.number === pad2(card.number)) ?? null;
+  function syncRemove() {
+    const c = onRecord();
+    $('remove-row').hidden = !c;
+    if (c) $('remove-site').textContent = `Remove coffee ${c.number} from the site`;
+  }
 
   /* ----- form ----- */
   function fillStart() {
@@ -333,15 +359,32 @@ async function init(d: PageData) {
   $('sheet-add').addEventListener('click', () => { sheet.push(clone(card)); renderSheet(); toast(`Added ${card.number} ${card.name || 'card'} to the sheet`.replace(/\s+/g, ' ')); });
   $('sheet-fill').addEventListener('click', () => { const n = 4 - (sheet.length % 4); for (let i = 0; i < n; i++) sheet.push(clone(card)); renderSheet(); toast(`Added ${n} cop${n === 1 ? 'y' : 'ies'} to the sheet`); });
   $('save-site').addEventListener('click', () => void saveToRecord(false));
+  $('remove-site').addEventListener('click', async (e) => {
+    const c = onRecord(); if (!c) return;
+    const r = await removeFromSite(c.number, c.name, e.currentTarget as HTMLElement);
+    if (!r.removed) return;
+    coffees = coffees.filter((x) => x.number !== c.number);
+    // the card stays so it can be fixed and saved again; it is no longer tied to a record or its stored photo
+    card.from = null; card.bagKey = null; card.photoNew = !!card.bagImage?.src;
+    fillStart(); $<HTMLSelectElement>('start').value = 'new'; render();
+    saveStatus(`Removed coffee ${esc(c.number)}${r.removedReviews ? ` and ${r.removedReviews} ${r.removedReviews === 1 ? 'rating' : 'ratings'}` : ''}. The card is still here if you want to fix it and save again.`);
+  });
 
   /* ----- start ----- */
   fillStart(); fillPeople(); renderSheet();
   const last = coffees[coffees.length - 1];
-  if (last) { card = fromCoffee(last, () => last.pickedByName); $<HTMLSelectElement>('start').value = last.number; }
+  const kept = recall();
+  if (kept) {
+    card = kept.card; detected = kept.detected;
+    // a card that came from a coffee which has since gone is treated as new
+    if (card.from && !coffees.some((c) => c.number === card.from)) { card.from = null; card.bagKey = null; card.photoNew = !!card.bagImage?.src; }
+    $<HTMLSelectElement>('start').value = card.from ?? 'new';
+  } else if (last) { card = fromCoffee(last, () => last.pickedByName); $<HTMLSelectElement>('start').value = last.number; }
   else { card = blankCard(d.next); $<HTMLSelectElement>('start').value = 'new'; }
   fillForm();
   await engine;
   render(); renderSheet();
-  if (last) void attachRecordPhoto(last);
+  if (!kept && last) void attachRecordPhoto(last);
+  else if (kept && card.from && !card.bagImage?.src) { const c = coffees.find((x) => x.number === card.from); if (c) void attachRecordPhoto(c); }
   if (!JsPDF) toast('PDF tools did not load. Refresh to try again.');
 }
