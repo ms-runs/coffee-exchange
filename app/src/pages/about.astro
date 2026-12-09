@@ -1,18 +1,31 @@
 ---
 import Base from '../layouts/Base.astro';
 import { mark } from '../brand/mark';
-import { listPeople, listSeats } from '../lib/db';
+import { listPeople, listSeats, listCoffees, allRatings } from '../lib/db';
 
 export const prerender = false;
 const member = !!Astro.locals.person;
-const [people, seatList] = await Promise.all([listPeople(), listSeats()]);
+const [people, seatList, coffees, ratings] = await Promise.all([listPeople(), listSeats(), listCoffees(), allRatings()]);
 const steps = [
   ['Someone picks', 'One or two coffees they love, from a roaster they rate. Turns rotate between the four of us.'],
-  ['Bags go out', "A small bag to each seat, with an A6 card: the coffee's number, origin, process and tasting notes."],
+  ['Bags go out', "A small bag to each city, with an A6 card: the coffee's number, origin, process and tasting notes."],
   ['Everyone tastes', 'Brew it however you like, then rate it: a score, what you tasted, how it felt and how you made it.'],
   ['We compare', 'On a call or in voice notes. The coffee joins the record and lights up its origin on the globe.'],
 ];
-const seats = people.filter((p) => p.active).map((p) => ({ p, seat: seatList.find((s) => s.id === p.seatId) ?? null }));
+const tools = [
+  ['The record', '/', 'Every coffee by number, with its details and everyone\u2019s ratings'],
+  ['The globe', '/#globe', 'Where we are, and where the coffees we\u2019ve tried were grown'],
+];
+const four = people.filter((p) => p.active).map((p) => {
+  const seat = seatList.find((s) => s.id === p.seatId) ?? null;
+  const picks = coffees.filter((c) => c.pickedBy === p.id);
+  const mine = ratings.filter((r) => r.personId === p.id);
+  const avg = mine.length ? (mine.reduce((a, r) => a + r.score, 0) / mine.length).toFixed(1).replace(/\.0$/, '') : null;
+  return { p, seat, picks, count: mine.length, avg };
+});
+const names = four.map(({ p, seat }) => (seat ? `${p.name} in ${seat.name}` : p.name));
+const sentence = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
+const OUT = 'M6 3h7v7M13 3L4 12';
 ---
 <Base member={member} title="About" description="Four friends, four cities, one coffee a turn.">
   <h1>A coffee club that travels by post.</h1>
@@ -20,15 +33,22 @@ const seats = people.filter((p) => p.active).map((p) => ({ p, seat: seatList.fin
   <p class="lede">We each brew it our own way, rate it here and compare notes on a call or in voice notes. Over time it builds into the record of every coffee we have shared and where it came from.</p>
 
   <section aria-labelledby="who-h">
-    <h2 id="who-h">The four seats</h2>
+    <h2 id="who-h">The four of us</h2>
+    <p class="sub">{sentence}.</p>
     <ul class="people">
-      {seats.map(({ p, seat }) => (
+      {four.map(({ p, seat, picks, count, avg }) => (
         <li class="person">
           <Fragment set:html={mark({ size: 64, seat: seat?.angle ?? null })} />
           <h3>{p.name}</h3>
-          {seat && <p class="small where">{seat.name}</p>}
-          {p.bio && <p class="small">{p.bio}</p>}
-          {p.linkUrl && <a class="small ext" href={p.linkUrl} rel="noopener">{p.linkLabel ?? p.linkUrl}</a>}
+          {seat && <p class="where"><span>{seat.name}</span><time data-tz={seat.tz}></time></p>}
+          {p.bio && <p class="bio">{p.bio}</p>}
+          {p.linkUrl && <a class="ext" href={p.linkUrl} target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d={OUT}/></svg>{p.linkLabel ?? p.linkUrl}</a>}
+          <dl class="facts">
+            <dt>Picked</dt>
+            <dd>{picks.length ? picks.map((c, i) => <>{i > 0 && ', '}<span class="num" style={c.colour ? `--coffee:${c.colour}` : undefined} data-coffee={c.colour ?? undefined}>{c.number}</span>{' '}{c.name}</>) : 'Not yet'}</dd>
+            <dt>Ratings</dt>
+            <dd>{count ? `${count} \u00b7 avg ${avg}/10` : 'None yet'}</dd>
+          </dl>
         </li>
       ))}
     </ul>
@@ -40,20 +60,49 @@ const seats = people.filter((p) => p.active).map((p) => ({ p, seat: seatList.fin
       {steps.map(([t, d]) => <li><b>{t}</b><span class="small">{d}</span></li>)}
     </ol>
   </section>
+  <section aria-labelledby="tools-h">
+    <h2 id="tools-h">What's on the site</h2>
+    <ul class="tools">
+      {tools.map(([t, href, d]) => (
+        <li><a href={href}><b>{t}</b><span>{d}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></a></li>
+      ))}
+    </ul>
+  </section>
 </Base>
+<script>
+  const clock = () => document.querySelectorAll<HTMLElement>('time[data-tz]').forEach((t) => {
+    try { t.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: t.dataset.tz }).format(new Date()); } catch { /* ignore */ }
+  });
+  clock(); setInterval(clock, 15000);
+</script>
 <style>
   .lede{max-width:40em;margin:0 0 16px;color:var(--text-2)}
   .lede strong{color:var(--text);font-weight:600}
   h1{max-width:14em;margin-bottom:24px}
   section{margin-top:48px}
   h2{margin-bottom:16px}
-  .people,.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-  .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 24px}
-  .person{padding:20px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-  .person h3{font-size:24px;line-height:1.15;font-weight:600;margin:8px 0 0}
+  .sub{margin:0 0 16px;color:var(--text-2)}
+  .people,.steps,.tools{list-style:none;margin:0;padding:0;border-top:1px solid var(--text)}
+  .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 24px}
+  .person{padding:20px 0 22px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+  .person h3{font-size:28px;line-height:1.1;font-weight:600;letter-spacing:-.025em;margin:8px 0 0}
   .person p{margin:0}
-  .where{color:var(--text-2)}
-  .ext{display:inline-flex;align-items:center;min-height:var(--target)}
+  .where{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:var(--fs-small);color:var(--text-2)}
+  .where time{font-size:14px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .bio{font-size:var(--fs-small);line-height:1.45;margin-top:10px!important}
+  .ext{display:inline-flex;align-items:center;gap:6px;min-height:var(--target);font-size:14px}
+  .ext svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .facts{margin:auto 0 0;padding-top:16px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}
+  .facts dt{color:var(--text-2)}
+  .facts dd{margin:0;font-weight:600;text-align:right}
+  .num{color:var(--coffee,var(--accent));font-weight:600}
+  .tools li{border-bottom:1px solid var(--line)}
+  .tools a{display:grid;grid-template-columns:200px 1fr auto;gap:16px;align-items:baseline;padding:16px 0;color:var(--text);text-decoration:none;min-height:var(--target)}
+  .tools a:hover b{color:var(--accent)}
+  .tools b{font-size:18px;font-weight:600}
+  .tools span{font-size:var(--fs-small);color:var(--text-2)}
+  .tools svg{width:16px;height:16px;fill:none;stroke:var(--text-3);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  @media (max-width:560px){.tools a{grid-template-columns:1fr auto;gap:4px 12px}.tools span{grid-column:1;grid-row:2}.tools svg{grid-row:1/3;align-self:center}}
   .steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 32px}
   .steps li{counter-increment:s;padding:16px 0 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
   .steps li::before{content:counter(s,decimal-leading-zero);font-size:40px;font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--accent);margin-bottom:10px}

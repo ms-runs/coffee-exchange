@@ -229,7 +229,11 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
     renderList();
   }
   segButtons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as Mode)));
-  addEventListener('hashchange', () => setMode(location.hash === '#coffees' ? 'coffees' : 'cities'));
+  const coffeesHash = () => location.hash === '#coffees' || (location.hash === '#globe' && !!root.closest('#globe'));
+  addEventListener('hashchange', () => {
+    setMode(coffeesHash() ? 'coffees' : 'cities');
+    if (location.hash === '#globe') root.closest('#globe')?.scrollIntoView({ behavior: rm.matches ? 'auto' : 'smooth', block: 'start' });
+  });
 
   // ---- drag, keys, click ----
   let sx = 0, sy = 0, slon = 0, slat = 0, moved = 0;
@@ -254,7 +258,11 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
     dragging = false; stage.classList.remove('dragging'); resumeAt = performance.now() + 2500;
     if (moved < 5) {
       const r = stage.getBoundingClientRect(), h = hit(e.clientX - r.left, e.clientY - r.top);
-      if (h?.kind === 'city' && h.id) goToCity(h.id); else if (h?.kind === 'origin' && h.coffee != null) goToCoffee(h.coffee);
+      if (h?.kind === 'city' && h.id) goToCity(h.id);
+      else if (h?.kind === 'origin' && h.coffee != null) {
+        // On its own page a click on an origin opens that coffee; inside an embed it only reports it to the parent.
+        if (parent === window && coffees[h.coffee]) location.assign(`/coffee/${coffees[h.coffee]!.number}/`); else goToCoffee(h.coffee);
+      }
     }
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
@@ -371,6 +379,10 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
     coffees = publicCoffees(list); setLand(l);
     if (mode === 'coffees' && origins.length) { const c = meanLonLat(origins); flyTo(c.lon, Math.max(-20, Math.min(30, c.lat + 10)), 1); }
     renderList(); root.dataset.ready = 'true';
+    // ?coffee=01 opens the coffees view with that coffee's origins lit
+    const want = new URLSearchParams(location.search).get('coffee');
+    const ci = want ? coffees.findIndex((c) => c.number === want.padStart(2, '0')) : -1;
+    if (ci >= 0) { if (mode !== 'coffees') setMode('coffees', true); activeCoffee = null; goToCoffee(ci); }
   }).catch(() => { root.dataset.ready = 'error'; });
   root.addEventListener('globe:destroy', () => { cancelAnimationFrame(raf); clearInterval(clockTimer); }, { once: true });
 }
@@ -383,7 +395,8 @@ export function mountAll(): void {
     const raw = root.querySelector<HTMLScriptElement>('script[type="application/json"]')?.textContent;
     if (!raw) return;
     const cfg = JSON.parse(raw) as GlobeConfig;
-    if (location.hash === '#coffees') cfg.options.mode = 'coffees';
+    if (location.hash === '#coffees' || (location.hash === '#globe' && root.closest('#globe'))) cfg.options.mode = 'coffees';
     mountGlobe(root, cfg);
+    if (location.hash === '#globe') root.closest('#globe')?.scrollIntoView({ block: 'start' });
   });
 }
