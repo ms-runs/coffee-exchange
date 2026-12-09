@@ -1,13 +1,12 @@
 ---
 import type { GlobeSeat, GlobeOptions } from '../scripts/globe/geo';
-interface Props { seats: GlobeSeat[]; options?: Partial<GlobeOptions>; class?: string }
-const { seats, options = {}, class: cls } = Astro.props;
+interface Props { seats: GlobeSeat[]; options?: Partial<GlobeOptions>; class?: string; note?: string }
+const { seats, options = {}, class: cls, note } = Astro.props;
 const opt: GlobeOptions = { transparent: false, controls: true, caption: true, color: null, mode: 'cities', theme: null, ...options };
 const config = JSON.stringify({ seats, options: opt }).replace(/</g, '\\u003c');
 ---
 <div class:list={['globe', cls]} data-globe data-transparent={opt.transparent ? '' : undefined} data-controls={opt.controls ? '1' : '0'} data-caption={opt.caption ? '1' : '0'}>
   <div class="cap">
-    <b>Round</b>
     <div class="seg" role="group" aria-label="Globe view">
       <button type="button" data-mode="cities" aria-pressed={opt.mode === 'cities'}>Our cities</button>
       <button type="button" data-mode="coffees" aria-pressed={opt.mode === 'coffees'}>Coffees we've tried</button>
@@ -21,6 +20,7 @@ const config = JSON.stringify({ seats, options: opt }).replace(/</g, '\\u003c');
       <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
     </div>
   </div>
+  {note && <p class="note">{note}</p>}
   <div class="list" data-list aria-live="polite">
     {seats.map((s) => (
       <button type="button" data-id={s.id} aria-pressed="false"><span class="name">{s.name}</span><span class="time"></span></button>
@@ -36,9 +36,9 @@ const config = JSON.stringify({ seats, options: opt }).replace(/</g, '\\u003c');
 
 <style is:global>
   .globe{max-width:640px;margin:0 auto;width:100%}
-  .globe .cap{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:var(--fs-caption);line-height:var(--lh-caption);color:var(--text-2);margin-bottom:8px}
-  .globe .cap b{font-weight:600;color:var(--text)}
-  .globe .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-chip);padding:2px}
+  .globe .cap{display:flex;justify-content:center;align-items:center;gap:12px;font-size:var(--fs-caption);line-height:var(--lh-caption);color:var(--text-2);margin-bottom:8px}
+  .globe .note{margin:8px 0 0;text-align:center;font-size:var(--fs-caption);line-height:var(--lh-caption);color:var(--text-2)}
+  .globe .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-chip);padding:2px}
   .globe .seg button{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:36px;box-sizing:border-box;font:400 var(--fs-caption)/1 var(--font);padding:0 14px;border-radius:var(--radius-chip);color:var(--text-2);transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
   .globe .seg button:hover{color:var(--text)}
   .globe .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -57,8 +57,7 @@ const config = JSON.stringify({ seats, options: opt }).replace(/</g, '\\u003c');
   .globe .zoom button svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round}
   .globe .zoom .reset{visibility:hidden}
   .globe .zoom.on .reset{visibility:visible}
-  .globe[data-controls='0'] .zoom,.globe[data-controls='0'] .list,.globe[data-controls='0'] .seg,.globe[data-caption='0'] .cap b{display:none}
-  .globe[data-caption='0'] .cap{justify-content:flex-end}
+  .globe[data-controls='0'] .zoom,.globe[data-controls='0'] .list,.globe[data-controls='0'] .seg{display:none}
   .globe[data-caption='0'][data-controls='0'] .cap{display:none}
   .globe .list{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--text);margin-top:16px}
   .globe .list.coffee-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}

@@ -2,21 +2,19 @@
 import '../brand/tokens.css';
 import '../brand/base.css';
 import { lockup } from '../brand/mark';
-interface Props { title?: string; description?: string; member?: boolean; noindex?: boolean }
-const { title, description = 'Four friends take turns picking a coffee and posting it to the rest.', member = false, noindex = false } = Astro.props;
+interface Props { title?: string; description?: string; member?: boolean; noindex?: boolean; bleed?: boolean }
+const { title, description = 'Four friends take turns picking a coffee and posting it to the rest.', member = false, noindex = false, bleed = false } = Astro.props;
 const person = Astro.locals.person;
 const fullTitle = title ? `${title} · Round` : 'Round · the record';
 const path = Astro.url.pathname;
 const links = [
-  { href: '/', label: 'The record', current: path === '/' || path.startsWith('/coffee/') },
+  { href: '/', label: 'Record', current: path === '/' || path.startsWith('/coffee/') },
   { href: '/globe/', label: 'Globe', current: path.startsWith('/globe') },
+  ...(member ? [{ href: '/cards/', label: 'Cards', current: path.startsWith('/cards') }] : []),
   { href: '/about/', label: 'About', current: path.startsWith('/about') },
+  ...(member ? [{ href: '/manage/', label: 'Manage', current: path.startsWith('/manage') }] : []),
 ];
-const memberLinks = [
-  { href: '/rate/', label: 'Rate a coffee' },
-  { href: '/cards/', label: 'Card maker' },
-  { href: '/manage/', label: 'Manage' },
-];
+const rateHref = member ? '/rate/' : '/login/?next=/rate/';
 ---
 <!doctype html>
 <html lang="en-GB">
@@ -36,11 +34,11 @@ const memberLinks = [
   </head>
   <body>
     <header class="site-header">
+     <div class="bar">
       <a class="home" href="/" set:html={lockup({ height: 30, label: 'Round, home' })} />
       <div class="bar-r">
         <nav id="site-nav" aria-label="Site">
           {links.map((l) => <a href={l.href} aria-current={l.current ? 'page' : undefined}>{l.label}</a>)}
-          {member && memberLinks.map((l) => <a class="member-link" href={l.href}>{l.label}</a>)}
           {person ? (
             <>
               <span class="person-name" aria-label="Logged in as">{person.name}</span>
@@ -49,21 +47,24 @@ const memberLinks = [
           ) : (
             <a class="login" href="/login/">Log in</a>
           )}
+          <a class="button rate rate-menu" href={rateHref}>Rate a coffee</a>
         </nav>
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch to dark mode" title="Dark mode">
           <svg class="i-moon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.25A7.5 7.5 0 0 1 9.75 4.5a8 8 0 1 0 9.75 9.75z"/></svg>
           <svg class="i-sun" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.75"/><path d="M12 3v1.75M12 19.25V21M3 12h1.75M19.25 12H21M5.64 5.64l1.24 1.24M17.12 17.12l1.24 1.24M5.64 18.36l1.24-1.24M17.12 6.88l1.24-1.24"/></svg>
         </button>
+        <a class="button rate rate-bar" href={rateHref}>Rate a coffee</a>
         <button type="button" class="icon-btn burger" id="burger" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
           <svg class="i-menu" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg>
           <svg class="i-close" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
+     </div>
     </header>
-    <main><slot /></main>
+    <main class={bleed ? 'bleed' : undefined}><slot /></main>
     <footer class="site-footer">
       <span>Round · New York, London, Barcelona, Cincinnati</span>
-      <span>Whose round is it?</span>
+      <span>Whose turn is it?</span>
     </footer>
     <script>
       document.getElementById('logout')?.addEventListener('click', async (e) => {
@@ -92,9 +93,15 @@ const memberLinks = [
   </body>
 </html>
 <style is:global>
-  .site-header{position:relative;gap:16px}
+  .site-header{display:block;position:relative;padding:0}
+  .site-header .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1120px;margin:0 auto;padding:16px 24px}
+  main.bleed{display:flex;flex-direction:column;max-width:none;padding:0}
+  .site-header nav a.rate-menu{display:none;background:var(--accent);color:var(--on-accent);font-weight:600}
+  .site-header nav a.rate-menu:hover,.site-header nav a.rate-menu:active{background:var(--accent-press)}
+  .site-header nav a.login{color:var(--text-2)}
   .site-header .home{display:flex;align-items:center;min-height:var(--target);border-radius:var(--radius-control)}
   .bar-r{display:flex;align-items:center;gap:8px}
+  .bar-r .rate-bar{margin-left:8px;white-space:nowrap}
   .site-header nav{align-items:center}
   .site-header nav a{transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
   .site-header nav a[aria-current=page]{font-weight:600;color:var(--accent)}
@@ -120,6 +127,9 @@ const memberLinks = [
   .site-footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px;border-top:1px solid var(--line);text-align:left}
   @media (max-width:760px){
     .burger{display:inline-grid}
+    .site-header .bar{padding:12px 16px}
+    .bar-r .rate-bar{display:none}
+    .site-header nav a.rate-menu{display:inline-flex;justify-content:center;margin-top:8px;font-size:var(--fs-body)}
     .site-header nav{position:absolute;top:100%;left:0;right:0;z-index:20;flex-direction:column;align-items:stretch;gap:2px;padding:8px 12px 16px;background:var(--bg);border-bottom:1px solid var(--line);font-size:20px;
       opacity:0;transform:translateY(-6px);pointer-events:none;visibility:hidden;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease),visibility 0s linear var(--dur)}
     .site-header nav.open{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
