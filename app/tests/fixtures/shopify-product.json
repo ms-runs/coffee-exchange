@@ -1,0 +1,12 @@
+{
+  "product": {
+    "title": "Little Wolf Coffee - Companion Espresso (Colombia) - 340g",
+    "vendor": "Little Wolf Coffee",
+    "tags": "espresso, light-medium roast",
+    "body_html": "<p>A sweet, creamy espresso blend.</p><p>Origin: Colombia</p><p>Process: Washed and natural</p><p>Variety: Caturra, Castillo</p><p>Altitude: 1,600 - 1,900 masl</p><p>Tasting notes: berry, chocolate, creamy</p>",
+    "images": [
+      { "src": "//cdn.shopify.com/s/files/1/companion-front.jpg" },
+      { "src": "https://cdn.shopify.com/s/files/1/companion-back.jpg" }
+    ]
+  }
+}
