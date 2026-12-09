@@ -1,0 +1,214 @@
+---
+import Base from '../layouts/Base.astro';
+import { listCoffees, listPeople } from '../lib/db';
+import { nextNumber } from '../lib/card-model';
+import { STATUSES, STATUS_LABELS } from '../lib/logic';
+
+export const prerender = false;
+
+if (!Astro.locals.person) return Astro.redirect('/login/?next=/cards/');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const [coffees, people] = await Promise.all([listCoffees({ includeDrafts: true }), listPeople()]);
+const names = people.filter((p) => p.active).map((p) => p.name);
+const data = {
+  coffees: coffees.map((c) => ({ ...c, pickedByName: people.find((p) => p.id === c.pickedBy)?.name ?? '' })),
+  people: names,
+  next: nextNumber(coffees.map((c) => c.number)),
+  origin: Astro.url.origin,
+  me: Astro.locals.person.name,
+};
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+const plus = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+---
+<Base title="Card maker" member noindex>
+  <div class="cm">
+    <h1>Card maker</h1>
+    <p class="lede">Fill in the coffee, check the card, then print one A6 card or four to an A4 sheet.</p>
+
+    <div class="cm-grid">
+      <section class="stage" aria-label="Card preview">
+        <div class="paper" id="paper"><p class="loading">Loading the card</p></div>
+        <div class="stage-foot"><span>A6 · 105 × 148 mm</span><span id="colour-label"></span></div>
+        <p class="warn" id="warn" role="status" hidden></p>
+      </section>
+
+      <form id="form" autocomplete="off" novalidate>
+        <fieldset>
+          <legend>Roaster link <small>Fills the card from the shop page</small></legend>
+          <div class="lookup-row">
+            <input type="url" id="lookup-url" aria-label="Roaster link" placeholder="Paste the coffee's shop page" inputmode="url" spellcheck="false" />
+            <button type="button" class="btn" id="lookup-go">Fill in</button>
+          </div>
+          <p class="status" id="lookup-status" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Coffee</legend>
+          <label class="f">Start from
+            <select id="start"></select>
+          </label>
+          <div class="row num">
+            <label class="f">Number<input type="text" data-k="number" maxlength="3" inputmode="numeric" /></label>
+            <label class="f">Picked by
+              <select data-k="pickedBy" id="picked-by"></select>
+            </label>
+          </div>
+          <label class="f">Coffee name<input type="text" data-k="name" /></label>
+          <div class="row two">
+            <label class="f">Roaster<input type="text" data-k="roaster" /></label>
+            <label class="f">Roaster city<input type="text" data-k="roasterCity" placeholder="City, Country" /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Details <small>Rename or remove any row</small></legend>
+          <div class="details" id="details"></div>
+          <button type="button" class="btn ghost add-row" id="add-row"><Fragment set:html={plus} />Add row</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>Tasting notes <small>Separate with commas</small></legend>
+          <input type="text" data-k="tastingNotes" aria-label="Tasting notes" placeholder="Cherry, toffee, chocolate" />
+        </fieldset>
+
+        <fieldset>
+          <legend>Bag photo</legend>
+          <label class="drop" id="drop">
+            <input type="file" id="file" accept="image/*" aria-label="Upload bag photo" />
+            <span class="thumb" id="thumb"></span>
+            <span><b id="drop-title">Add a photo of the bag</b><span id="drop-sub">Drop an image here or tap to choose. Its colours become number options.</span></span>
+          </label>
+          <div class="photo-actions" id="photo-actions" hidden>
+            <button type="button" class="btn ghost" id="photo-remove">Remove photo</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Number colour</legend>
+          <div class="swatches" id="swatches" role="group" aria-label="Number colour"></div>
+          <p class="note" id="swatch-note"></p>
+          <div class="contrast" id="contrast"><span>Contrast on white</span><b id="contrast-val"></b></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Print</legend>
+          <div class="actions">
+            <button type="button" class="button" id="pdf-a6" disabled>Download A6 card</button>
+            <div class="pair">
+              <button type="button" class="btn" id="sheet-add">Add to sheet</button>
+              <button type="button" class="btn" id="sheet-fill">Fill sheet with this</button>
+            </div>
+          </div>
+          <div id="sheet"></div>
+          <button type="button" class="btn" id="pdf-a4" disabled>Download A4 sheet</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>Save <small>Adds it to the record</small></legend>
+          <label class="f">Status
+            <select id="status">
+              {STATUSES.map((s) => <option value={s}>{STATUS_LABELS[s]}</option>)}
+            </select>
+          </label>
+          <button type="button" class="button save" id="save-site">Save to the record</button>
+          <p class="status" id="save-status" role="status" aria-live="polite"></p>
+        </fieldset>
+      </form>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="application/json" id="cards-data" set:html={json}></script>
+  </div>
+</Base>
+<script>
+  import '../scripts/card-maker';
+</script>
+<style is:global>
+  .cm{--error:#B3261E;max-width:1120px;margin:0 auto}
+  :root[data-theme=dark] .cm{--error:#FF8A80}
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cm{--error:#FF8A80}}
+  .cm .lede{color:var(--text-2);margin:0 0 24px;max-width:46ch}
+  .cm-grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:40px;align-items:start}
+  .cm .stage{position:sticky;top:16px;background:var(--surface);padding:40px 32px 24px;display:flex;flex-direction:column;align-items:center;border-radius:var(--radius-control)}
+  /* the printed card stays white in dark mode */
+  .cm .paper{width:100%;max-width:440px;aspect-ratio:397/559;background:#fff;color:#10162A;box-shadow:0 1px 2px rgba(16,22,42,.06),0 8px 24px rgba(16,22,42,.08)}
+  .cm .paper svg{display:block;width:100%;height:100%}
+  .cm .paper .loading{margin:0;padding:24px;color:#46506A;font-size:var(--fs-caption)}
+  .cm .stage-foot{width:100%;max-width:440px;display:flex;justify-content:space-between;margin-top:14px;font-size:var(--fs-caption);color:var(--text-2)}
+  .cm .warn{width:100%;max-width:440px;margin:12px 0 0;padding:10px 12px;border-radius:var(--radius-control);border:1px solid var(--error);color:var(--error);font-size:var(--fs-caption);line-height:1.4}
+  .cm .warn[hidden]{display:none}
+
+  .cm form{display:flex;flex-direction:column;gap:32px}
+  .cm fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .cm legend{font-size:var(--fs-small);font-weight:600;padding:0;margin-bottom:12px;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .cm legend small{font-size:var(--fs-caption);font-weight:400;color:var(--text-2)}
+  .cm .row{display:grid;gap:12px}
+  .cm .row.two{grid-template-columns:1fr 1fr}
+  .cm .row.num{grid-template-columns:88px 1fr}
+  .cm label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-caption);color:var(--text-2)}
+  .cm input[type=text],.cm input[type=url],.cm select,.cm textarea{width:100%;min-height:var(--target);padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:400 var(--fs-small) var(--font);transition:border-color var(--dur) var(--ease)}
+  .cm textarea{min-height:var(--target);padding:10px 12px;resize:none;overflow:hidden;line-height:1.35}
+  .cm input:hover,.cm select:hover,.cm textarea:hover{border-color:var(--text-3)}
+  .cm input:focus-visible,.cm select:focus-visible,.cm textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  .cm .details{display:flex;flex-direction:column;border-top:1px solid var(--text)}
+  .cm .drow{display:grid;grid-template-columns:104px 1fr 44px;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+  .cm .drow input,.cm .drow textarea{font-size:14px}
+  .cm .icon-btn{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-3);cursor:pointer}
+  .cm .icon-btn:hover{background:var(--surface);color:var(--text)}
+  .cm .icon-btn svg{width:16px;height:16px}
+
+  .cm .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--target);padding:0 16px;border-radius:var(--radius-control);font:600 var(--fs-small) var(--font);cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--text);white-space:nowrap;text-decoration:none;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+  .cm .btn:hover{border-color:var(--text-3)}
+  .cm .btn:active{background:var(--surface)}
+  .cm .btn.ghost{border-color:transparent;color:var(--accent);padding:0 8px}
+  .cm .btn.ghost:hover{background:var(--surface)}
+  .cm .btn.sm{min-height:32px;padding:0 8px;font-size:var(--fs-caption)}
+  .cm .btn[disabled],.cm .button[disabled]{opacity:.45;cursor:not-allowed}
+  .cm .add-row{align-self:flex-start}
+  .cm .button.save{width:100%}
+
+  .cm .lookup-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .cm .status{margin:0;font-size:var(--fs-caption);line-height:1.45;color:var(--text-2);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+  .cm .status:empty{display:none}
+  .cm .status.bad{color:var(--error)}
+  .cm .status a{color:var(--accent)}
+  .cm .spin{width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:cm-spin var(--spin,1.2s) linear infinite;flex:none;align-self:center}
+  @keyframes cm-spin{to{transform:rotate(360deg)}}
+
+  .cm .drop{position:relative;display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center;padding:12px;border:1px dashed var(--line);border-radius:var(--radius-control);cursor:pointer;transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease)}
+  .cm .drop:hover,.cm .drop.over{border-color:var(--accent);background:var(--surface)}
+  .cm .drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  .cm .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .cm .thumb{width:72px;height:90px;border-radius:4px;background:#E9EEF8;display:grid;place-items:center;overflow:hidden;color:#46506A}
+  .cm .thumb img{width:100%;height:100%;object-fit:contain}
+  .cm .drop b{display:block;font-size:var(--fs-small);font-weight:600}
+  .cm .drop span span{display:block;font-size:var(--fs-caption);color:var(--text-2);margin-top:2px}
+  .cm .photo-actions[hidden]{display:none}
+
+  .cm .swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .cm .sw{position:relative;width:56px;height:56px;border-radius:var(--radius-control);border:0;cursor:pointer;display:flex;align-items:flex-end;padding:6px;color:#fff;font:600 11px var(--font);text-shadow:0 0 2px rgba(0,0,0,.45)}
+  .cm .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text)}
+  .cm .sw.custom{background:var(--bg);border:1px dashed var(--line);color:var(--text-2);align-items:center;justify-content:center;padding:0;text-shadow:none}
+  .cm .sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;min-height:0;padding:0}
+  .cm .note{margin:0;font-size:var(--fs-caption);color:var(--text-2);line-height:1.4}
+  .cm .contrast{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-caption);color:var(--text-2);padding:10px 0 0;border-top:1px solid var(--line)}
+  .cm .contrast b{font-weight:600;color:var(--text)}
+  .cm .contrast.bad b{color:var(--error)}
+
+  .cm .sheet-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--text)}
+  .cm .sheet-list li{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center;padding:2px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .cm .sheet-list .n{font-size:22px;font-weight:600;letter-spacing:-0.03em}
+  .cm .sheet-list .who{color:var(--text-2);font-size:var(--fs-caption)}
+  .cm .sheet-empty{font-size:var(--fs-caption);color:var(--text-3);padding:12px 0;border-top:1px solid var(--text);margin:0}
+  .cm .actions{display:flex;flex-direction:column;gap:10px}
+  .cm .actions .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cm .muted{font-size:var(--fs-caption);color:var(--text-2);margin:8px 0 0}
+  .cm .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:var(--text);color:var(--bg);font-size:14px;padding:10px 16px;border-radius:var(--radius-chip);opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
+  .cm .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:900px){
+    .cm-grid{grid-template-columns:1fr;gap:24px}
+    .cm .stage{position:static;padding:24px 16px 16px}
+    .cm .paper{max-width:360px}
+  }
+</style>

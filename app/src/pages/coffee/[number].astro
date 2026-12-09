@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { mark } from '../../brand/mark';
 import { getCoffee, listPeople, listSeats, reviewsFor } from '../../lib/db';
+import { bagUrl } from '../../lib/bags';
 import { ratingSummary, waitingOn, waitingText } from '../../lib/logic';
 
 export const prerender = false;
@@ -22,7 +23,7 @@ const picker = people.find((p) => p.id === c?.pickedBy);
 const seat = seats.find((s) => s.id === picker?.seatId)?.angle ?? null;
 const summary = ratingSummary(reviews.map((r) => r.score));
 const waiting = c && c.status === 'tasting' ? waitingText(waitingOn(people, reviews.map((r) => r.personId)).map((p) => p.name)) : null;
-const bag = c?.bagImage ? `/${c.bagImage.replace(/^\//, '')}` : null;
+const bag = c?.bagImage ? bagUrl(c.bagImage, c.updatedAt) : null;
 const brewLine = (b: Record<string, unknown>) =>
   [b.dose !== undefined && `${b.dose} g coffee`, b.water !== undefined && `${b.water} g water`, b.temp !== undefined && `${b.temp} °C`].filter(Boolean).join(', ');
 ---
