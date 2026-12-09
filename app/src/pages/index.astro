@@ -20,10 +20,12 @@ const present = STATUSES.filter((s) => all.some((c) => c.status === s));
 
 // Stats count the published record only (no drafts); origin countries are distinct, cities are seats.
 const published = all.filter((c) => c.status !== 'draft');
+const originCount = new Set(published.flatMap((c) => c.origins.map((o) => o.trim().toLowerCase()).filter(Boolean))).size;
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const stats = [
-  { n: published.length, label: 'coffees' },
-  { n: new Set(published.flatMap((c) => c.origins.map((o) => o.trim().toLowerCase()).filter(Boolean))).size, label: 'origin countries' },
-  { n: seats.length, label: 'cities' },
+  { n: published.length, label: plural(published.length, 'coffee', 'coffees') },
+  { n: originCount, label: plural(originCount, 'origin country', 'origin countries') },
+  { n: seats.length, label: plural(seats.length, 'city', 'cities') },
 ];
 
 const seatAngle = (personId: string | null): number | null => {
