@@ -1,0 +1,13 @@
+---
+import { listCoffees } from '../../lib/db';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (!Astro.locals.person) return Astro.redirect('/login/?next=/rate/');
+
+// Latest coffee that is open for rating: highest number, not draft or archived (listCoffees already leaves drafts out).
+const open = (await listCoffees()).filter((c) => c.status !== 'archived');
+const latest = open.at(-1);
+return Astro.redirect(latest ? `/rate/${latest.number}/` : '/');
+---
