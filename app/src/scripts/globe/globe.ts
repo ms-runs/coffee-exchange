@@ -1,6 +1,6 @@
 /* The globe: dot globe, cup pins at the seats, swap ring, drag, click to fly, local times,
    and the "Coffees we've tried" view. Ported from globe/index.html. Seats come in as JSON. */
-import { drawCup } from '../../brand/mark';
+import { drawCup, BLUE as ATLANTIC } from '../../brand/mark';
 import { liftForDark } from '../../brand/colour';
 import {
   RAD, DURATION, SPEED, project, meanLonLat, toVec, ringArcs, easeOut, publicCoffees, resolveOrigins, groupDots,
@@ -30,14 +30,16 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
   const dur = (ms: number) => (rm.matches ? 1 : ms);
 
   // ---- palette from tokens; coffee colours lifted on dark ----
-  let BLUE = '', INK = '', INK2 = '', PAPER = '', dark = false;
+  let BLUE = '', INK = '', INK2 = '', PAPER = '', dark = false, landA = 1;
   const FONT = "'Outfit',Arial,sans-serif";
   const tone = (hex: string) => (dark ? liftForDark(hex) : hex);
   function palette(): void {
     const css = getComputedStyle(root), v = (n: string) => css.getPropertyValue(n).trim();
     dark = html.getAttribute('data-theme') === 'dark';
-    BLUE = opt.color ? tone(opt.color) : v('--accent');
-    INK = v('--text'); INK2 = v('--text-2'); PAPER = v('--bg') || '#fff';
+    BLUE = opt.color ? tone(opt.color) : v('--accent') || ATLANTIC;
+    INK = v('--text'); INK2 = v('--text-2'); PAPER = v('--globe-ground') || v('--bg') || '#fff';
+    // land dots: solid on dark; on light they sit back as a tint of the blue so the pins and ring lead
+    landA = dark ? 1 : 0.62;
   }
 
   // ---- data ----
@@ -87,7 +89,7 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
     if (!W) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     R = R0 * zoom;
-    const dotR = Math.max(0.9, (R0 / 190) * Math.sqrt(zoom)), t = modeT;
+    const dotR = Math.max(1, (R0 / 190) * Math.sqrt(zoom)), t = modeT;
     hits.length = 0;
     ctx.beginPath(); ctx.arc(CX, CY, R, 0, TAU);
     ctx.strokeStyle = BLUE; ctx.globalAlpha = 0.22; ctx.lineWidth = 1; ctx.stroke();
@@ -106,10 +108,10 @@ export function mountGlobe(root: HTMLElement, cfg: GlobeConfig): void {
     }
     ctx.fillStyle = BLUE;
     ctx.globalAlpha = 0.08; ctx.fill(back);
-    ctx.globalAlpha = 1 - 0.8 * t; ctx.fill(front);
+    ctx.globalAlpha = landA * (1 - 0.8 * t); ctx.fill(front);
     if (t > 0) origins.forEach((o, gi) => {
       const dim = activeCoffee != null && !o.coffees.includes(activeCoffee) ? 0.3 : 1;
-      ctx.fillStyle = BLUE; ctx.globalAlpha = 1 - t; ctx.fill(groups[gi]!);
+      ctx.fillStyle = BLUE; ctx.globalAlpha = landA * (1 - t); ctx.fill(groups[gi]!);
       ctx.fillStyle = o.colour; ctx.globalAlpha = t * dim; ctx.fill(groups[gi]!);
     });
     ctx.globalAlpha = 1;

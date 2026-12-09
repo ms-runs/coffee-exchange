@@ -4,31 +4,42 @@ import StatusChip from './StatusChip.astro';
 import type { CoffeeStatus as Status } from '../lib/db';
 interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; status?: Status | null; next?: boolean; pickerName?: string | null; waiting?: string | null }
 const { number, name, roaster, colour, seat, pickedBy, status = null, next = false, pickerName = null, waiting = null } = Astro.props;
+// A tile is square and ruled by its grid. The cup sits top left (small cut), the text group sits at the foot.
+const CUP = 48;
 ---
 {next ? (
   <div class="tile next" role="listitem" aria-label={`Coffee ${number}, next turn`}>
-    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, empty: true, color: 'var(--ghost)' })} /></span>
-    <span class="nm">Whose round is it?</span>
-    <span class="rs small">{pickerName ? `${pickerName}'s turn` : 'Not picked yet'}</span>
+    <Fragment set:html={mark({ size: CUP, empty: true, color: 'var(--ghost)' })} />
+    <span class="txt">
+      <span class="n">{number}</span>
+      <span class="nm">Next turn</span>
+      <span class="caption">{pickerName ? `${pickerName}'s turn` : 'Not picked yet'}</span>
+    </span>
   </div>
 ) : (
   <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined} data-coffee={colour ?? undefined} data-status={status ?? undefined}>
-    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, coffee: colour ? 'var(--coffee)' : undefined, seat })} /></span>
-    <span class="nm">{name}</span>
-    <span class="rs small">{roaster}</span>
-    {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
-    {status && <span class="st"><StatusChip status={status} /></span>}
-    {waiting && <span class="caption">{waiting}</span>}
+    <Fragment set:html={mark({ size: CUP, coffee: colour ? 'var(--coffee)' : undefined, seat })} />
+    <span class="txt">
+      <span class="n">{number}</span>
+      <span class="nm">{name}</span>
+      <span class="rs small">{roaster}</span>
+      {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
+      {waiting && <span class="caption">{waiting}</span>}
+      {status && status !== 'tasted' && <span class="st"><StatusChip status={status} /></span>}
+    </span>
   </a>
 )}
 <style>
-  .tile{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:var(--radius-tile);color:var(--text);text-decoration:none;min-height:200px}
+  .tile{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;aspect-ratio:1;min-width:0;padding:16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:var(--radius-tile);box-shadow:none;color:var(--text);text-decoration:none}
+  @media (max-width:640px){.tile{aspect-ratio:auto;min-height:180px}}
   a.tile:hover{background:var(--surface)}
-  .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:auto}
-  .n{font-size:64px;line-height:var(--lh-number);font-weight:600;letter-spacing:-.04em;color:var(--coffee,var(--accent))}
-  .next .n{color:var(--text-3)}
-  .nm{font-size:22px;font-weight:600;margin-top:16px}
-  .st{margin-top:8px}
   a.tile:focus-visible{outline-offset:-2px}
-  .rs{color:var(--text-2)}
+  .tile :global(.round-mark){margin:-4px 0 0 -6px}
+  .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .n{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600;color:var(--coffee,var(--accent));font-variant-numeric:tabular-nums}
+  .next .n{color:var(--text-3)}
+  .nm{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+  .rs{color:var(--text-2);overflow-wrap:anywhere}
+  .st{margin-top:6px}
+  .st :global(.chip){min-height:22px;padding:0 10px}
 </style>
