@@ -113,6 +113,7 @@ const plus = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke
           </label>
           <button type="button" class="button save" id="save-site">Save to the record</button>
           <p class="status" id="save-status" role="status" aria-live="polite"></p>
+          <div class="remove-row" id="remove-row" hidden><button type="button" class="btn ghost danger" id="remove-site">Remove from the site</button></div>
         </fieldset>
       </form>
     </div>
@@ -167,6 +168,9 @@ const plus = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke
   .cm .btn[disabled],.cm .button[disabled]{opacity:.45;cursor:not-allowed}
   .cm .add-row{align-self:flex-start}
   .cm .button.save{width:100%}
+  .cm .remove-row{display:flex;padding-top:12px;margin-top:4px;border-top:1px solid var(--line)}
+  .cm .remove-row[hidden]{display:none}
+  .cm .btn.ghost.danger{color:var(--error);margin-left:-8px}
 
   .cm .lookup-row{display:grid;grid-template-columns:1fr auto;gap:8px}
   .cm .status{margin:0;font-size:var(--fs-caption);line-height:1.45;color:var(--text-2);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
