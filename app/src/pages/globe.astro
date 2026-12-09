@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import Embed from '../layouts/Embed.astro';
+import Globe from '../components/Globe.astro';
+import { loadGlobeSeats } from '../lib/globe-seats';
+import { parseOptions } from '../scripts/globe/geo';
+
+export const prerender = false;
+
+const member = !!Astro.locals.person;
+if (member) Astro.response.headers.set('Cache-Control', 'private, no-store');
+const seats = await loadGlobeSeats();
+const options = parseOptions(Astro.url.searchParams);
+// Embed options (?bg=transparent, ?controls=0, ?caption=0, ?color=, ?mode=, ?theme=) give the bare page, as the old globe did.
+const embed = [...Astro.url.searchParams.keys()].some((k) => ['bg', 'controls', 'caption', 'color', 'mode', 'theme'].includes(k));
+---
+{embed ? (
+  <Embed transparent={options.transparent}><Globe seats={seats} options={options} /></Embed>
+) : (
+  <Base member={member} title="Globe" description="Four cities, one table. Where we sit and where our coffees come from.">
+    <h1>Four cities, one table.</h1>
+    <p class="lede">Where we sit, and where each coffee we have tried was grown.</p>
+    <Globe seats={seats} options={options} />
+  </Base>
+)}
+<style>
+  .lede{max-width:40em;color:var(--text-2);margin:0 0 24px}
+</style>

@@ -9,7 +9,7 @@ const fullTitle = title ? `${title} · Round` : 'Round · the record';
 const path = Astro.url.pathname;
 const links = [
   { href: '/', label: 'The record', current: path === '/' || path.startsWith('/coffee/') },
-  { href: '/#globe', label: 'Globe', current: false },
+  { href: '/globe/', label: 'Globe', current: path.startsWith('/globe') },
   { href: '/about/', label: 'About', current: path.startsWith('/about') },
 ];
 const memberLinks = [
