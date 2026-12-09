@@ -15,7 +15,7 @@ const [all, people, seats, turn, ratings, globeSeats] = await Promise.all([
   listCoffees({ includeDrafts: member }), listPeople(), listSeats(), currentTurn(), allRatings(), loadGlobeSeats(),
 ]);
 const status = parseStatus(Astro.url.searchParams.get('status'), member);
-const shown = (status ? all.filter((c) => c.status === status) : all).sort((a, b) => a.number.localeCompare(b.number));
+const shown = (status ? all.filter((c) => c.status === status) : all).sort((a, b) => b.number.localeCompare(a.number)); // newest first, like the original record
 const present = STATUSES.filter((s) => all.some((c) => c.status === s));
 
 // Stats count the published record only (no drafts); origin countries are distinct, cities are seats.
@@ -25,8 +25,14 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const stats = [
   { n: published.length, label: plural(published.length, 'coffee', 'coffees') },
   { n: originCount, label: plural(originCount, 'origin country', 'origin countries') },
-  { n: seats.length, label: plural(seats.length, 'city', 'cities') },
+  { n: ratings.length, label: plural(ratings.length, 'rating', 'ratings') },
 ];
+const scoreFor = (number: string): string | null => {
+  const sc = ratings.filter((r) => r.number === number).map((r) => r.score);
+  if (!sc.length) return null;
+  const a = sc.reduce((x, y) => x + y, 0) / sc.length;
+  return Number.isInteger(a) ? String(a) : a.toFixed(1);
+};
 
 const seatAngle = (personId: string | null): number | null => {
   const p = people.find((x) => x.id === personId);
@@ -46,70 +52,72 @@ const turnPicker = !turn
     : nextPicker(seats, people, turn.pickerId);
 const showNext = !!turn && !status;
 
-// Ruled grid reads as a table: pad the last row with empty cells (3 columns wide, 2 on phones; at most one row).
-const cells = shown.length + (showNext ? 1 : 0);
-const fill3 = (3 - (cells % 3)) % 3, fill2 = (2 - (cells % 2)) % 2;
-const fillers = Array.from({ length: Math.max(fill3, fill2) }, (_, i) => ({ wide: i < fill3, narrow: i < fill2 }));
 ---
 
-<Base member={member} bleed>
-  <div class="split">
-    <div class="left">
-      <h1>Every coffee we have swapped, numbered and rated.</h1>
-      <p class="lede">Four friends in Cincinnati, New York, London and Barcelona take turns picking a coffee and posting it to the rest.</p>
-      <dl class="stats">
-        {stats.map((s) => <div><dt class="tabular">{s.n}</dt><dd>{s.label}</dd></div>)}
-      </dl>
+<Base member={member}>
+  <div class="layout">
+    <div class="main-col">
+      <div class="intro">
+        <h1>Four cities, one coffee at a time.</h1>
+        <p class="lede">Four friends around the world taking turns to pick a coffee and review it together. <a href="/about/">About us</a></p>
+        <dl class="stats">
+          {stats.map((s) => <div><dt>{s.n}</dt><dd>{s.label}</dd></div>)}
+        </dl>
+      </div>
       {present.length > 1 && (
         <nav class="filter" aria-label="Filter by status">
           <a class="f" href="/" aria-current={status ? undefined : 'true'}>All</a>
           {present.map((s) => <a class="f" href={`/?status=${s}`} aria-current={status === s ? 'true' : undefined}>{STATUS_LABELS[s]}</a>)}
         </nav>
       )}
-      <div class="grid" role="list" aria-label="The record">
-        {shown.map((c) => (
-          <CoffeeTile number={c.number} name={c.name} roaster={c.roaster} colour={c.colour} seat={seatAngle(c.pickedBy)} pickedBy={nameOf(c.pickedBy)} status={c.status} waiting={c.status === 'tasting' ? waiting(c.number) : null} />
-        ))}
-        {showNext && <CoffeeTile number={nextNumber(all.map((c) => c.number))} next pickerName={turnPicker?.name ?? null} />}
-        {fillers.map((f) => <div class:list={['cell', { 'no-wide': !f.wide, 'no-narrow': !f.narrow }]} aria-hidden="true"></div>)}
+      <div class="head"><h2>The record</h2><small>{ratings.length ? 'Rated out of 10' : 'Ratings open soon'}</small></div>
+      <div class="grid-wrap">
+        <div class="grid" role="list" aria-label="The record">
+          {showNext && <CoffeeTile number={nextNumber(all.map((c) => c.number))} next pickerName={turnPicker?.name ?? null} member={member} />}
+          {shown.map((c) => (
+            <CoffeeTile number={c.number} name={c.name} roaster={c.roaster} colour={c.colour} seat={seatAngle(c.pickedBy)} pickedBy={nameOf(c.pickedBy)} status={c.status} origins={c.origins} score={scoreFor(c.number)} waiting={c.status === 'tasting' ? waiting(c.number) : null} />
+          ))}
+        </div>
       </div>
       {shown.length === 0 && <p class="empty">{status ? `No coffees marked ${STATUS_LABELS[status].toLowerCase()}.` : 'The record is empty.'}</p>}
     </div>
-    <section id="globe" class="panel" aria-label="Globe"><Globe seats={globeSeats} note="Each handle points to its own seat at the table." /></section>
+    <aside class="globe-col" id="globe" aria-label="Globe">
+      <Globe seats={globeSeats} note="Each handle points to its own seat at the table." />
+    </aside>
   </div>
 </Base>
 
 <style>
-  .split{flex:1;display:grid;grid-template-columns:minmax(0,1fr);padding-left:max(24px,calc((100% - 1120px) / 2 + 24px))}
-  .left{min-width:0;padding:48px 32px 48px 0}
-  .left h1{max-width:15em;margin:0 0 16px}
-  .lede{max-width:34em;margin:0 0 24px;color:var(--text-2)}
-  .stats{display:flex;gap:40px;margin:0 0 40px;padding:0}
-  .stats dt{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600}
-  .stats dd{margin:0;font-size:var(--fs-caption);line-height:var(--lh-caption);color:var(--text-2)}
-  .panel{background:var(--surface);--globe-ground:var(--surface);padding:24px;scroll-margin-top:16px}
-  .panel :global(.globe .list){border-top-color:var(--line);margin-top:20px}
-  .panel :global(.globe .name){font-size:var(--fs-caption);font-weight:400;color:var(--text-2)}
-  .panel :global(.globe .list button[aria-pressed=true] .name){color:var(--text)}
-  .panel :global(.globe .time){color:var(--text-2)}
-  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
-  .cell{aspect-ratio:1;align-self:stretch;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  /* Two columns: the record scrolls, the globe stays (as on the original site). No panels: the globe sits on the page. */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:56px;align-items:start;padding-bottom:56px}
+  .globe-col{position:sticky;top:12px;padding-top:24px}
+  .intro{padding:32px 0 48px}
+  h1{font-size:clamp(44px,6.4vw,84px);font-weight:600;letter-spacing:-0.045em;line-height:.92;margin:0 0 24px;max-width:12ch}
+  .lede{font-size:18px;line-height:1.45;color:var(--text-2);max-width:40ch;margin:0}
+  .lede a{text-decoration:none}
+  .lede a:hover{text-decoration:underline;text-underline-offset:3px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);max-width:520px;margin:40px 0 0;padding:0;border-top:1px solid var(--text)}
+  .stats div{padding:12px 12px 0 0}
+  .stats dt{font-size:36px;font-weight:600;letter-spacing:-0.03em;line-height:1;font-variant-numeric:proportional-nums}
+  .stats dd{margin:6px 0 0;font-size:var(--fs-caption);color:var(--text-2)}
+  .head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 16px}
+  .head h2{font-size:24px;font-weight:600;letter-spacing:-0.02em;margin:0}
+  .head small{font-size:14px;color:var(--text-2)}
+  /* Hairline Swiss grid: an ink rule on top, hairlines between tiles, no outer box. */
+  .grid-wrap{overflow:hidden;margin:0 -16px;border-top:1px solid var(--text);border-bottom:1px solid var(--rule)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:0 -1px -1px 0}
   .empty{color:var(--text-3)}
   .filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
-  .f{display:inline-flex;align-items:center;min-height:var(--target);padding:0 16px;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius-chip);background:transparent;color:var(--text);font:400 var(--fs-small) var(--font);cursor:pointer;transition:background var(--dur) var(--ease)}
+  .f{display:inline-flex;align-items:center;min-height:var(--target);padding:0 16px;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius-chip);color:var(--text);font:400 var(--fs-small) var(--font);transition:background var(--dur) var(--ease)}
   .f:hover{background:var(--surface)}
-  .f[aria-current=true]{background:var(--surface);border-color:var(--accent);font-weight:600}
-  @media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) clamp(380px,36%,480px)}.panel{padding:32px 24px}.cell.no-wide{display:none}}
-  @media (max-width:999px){.panel{padding:24px 16px}.split{align-content:start}}
-  @media (max-width:640px){
-    .left{padding:32px 16px 32px 0}
-    .split{padding-left:16px}
-    .left h1{font-size:36px}
-    .panel{margin-left:-16px}
-    .stats{gap:28px;margin-bottom:28px}
-    .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .cell{aspect-ratio:auto}
-    .cell.no-narrow{display:none}
+  .f[aria-current=true]{border-color:var(--accent);font-weight:600}
+  @media (max-width:980px){
+    .layout{grid-template-columns:1fr;gap:0}
+    .globe-col{position:static;order:-1;max-width:480px;width:100%;margin:0 auto;padding-top:8px}
+    .intro{padding-top:8px}
   }
-  @media (max-width:999px) and (min-width:641px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cell.no-wide{display:none}}
+  @media (max-width:560px){
+    .stats dt{font-size:30px}
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
 </style>

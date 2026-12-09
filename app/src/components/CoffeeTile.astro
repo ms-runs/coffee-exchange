@@ -1,45 +1,53 @@
 ---
 import { mark } from '../brand/mark';
-import StatusChip from './StatusChip.astro';
 import type { CoffeeStatus as Status } from '../lib/db';
-interface Props { number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null; status?: Status | null; next?: boolean; pickerName?: string | null; waiting?: string | null }
-const { number, name, roaster, colour, seat, pickedBy, status = null, next = false, pickerName = null, waiting = null } = Astro.props;
-// A tile is square and ruled by its grid. The cup sits top left (small cut), the text group sits at the foot.
-const CUP = 48;
+import { STATUS_LABELS } from '../lib/logic';
+interface Props {
+  number: string; name?: string; roaster?: string; colour?: string | null; seat?: number | null; pickedBy?: string | null;
+  status?: Status | null; origins?: string[]; score?: string | null; next?: boolean; pickerName?: string | null;
+  waiting?: string | null; member?: boolean;
+}
+const { number, name, roaster, colour, seat, status = null, origins = [], score = null, next = false, pickerName = null, waiting = null, member = false } = Astro.props;
+// The original record's tile: big number in the coffee colour with the cup beside it, name and roaster, then a ruled foot.
+const foot = status && status !== 'tasted' && !score ? STATUS_LABELS[status] : null;
 ---
 {next ? (
   <div class="tile next" role="listitem" aria-label={`Coffee ${number}, next turn`}>
-    <Fragment set:html={mark({ size: CUP, empty: true, color: 'var(--ghost)' })} />
-    <span class="txt">
-      <span class="n">{number}</span>
-      <span class="nm">Next turn</span>
-      <span class="caption">{pickerName ? `${pickerName}'s turn` : 'Not picked yet'}</span>
-    </span>
+    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, empty: true })} /></span>
+    <span class="nm">Next turn</span>
+    <span class="rs">{pickerName ? `${pickerName}'s turn` : "Whoever's turn it is"}</span>
+    <span class="ft">{member ? <a href="/cards/">Make the card in the card maker</a> : <span>Whose round is it?</span>}</span>
   </div>
 ) : (
-  <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined} data-coffee={colour ?? undefined} data-status={status ?? undefined}>
-    <Fragment set:html={mark({ size: CUP, coffee: colour ? 'var(--coffee)' : undefined, seat })} />
-    <span class="txt">
-      <span class="n">{number}</span>
-      <span class="nm">{name}</span>
-      <span class="rs small">{roaster}</span>
-      {pickedBy && <span class="caption">Picked by {pickedBy}</span>}
-      {waiting && <span class="caption">{waiting}</span>}
-      {status && status !== 'tasted' && <span class="st"><StatusChip status={status} /></span>}
+  <a class="tile" role="listitem" href={`/coffee/${number}/`} style={colour ? `--coffee:${colour}` : undefined} data-coffee={colour ?? undefined}>
+    <span class="top"><span class="n">{number}</span><Fragment set:html={mark({ size: 64, coffee: colour ? 'var(--coffee)' : undefined, seat })} /></span>
+    <span class="nm">{name}</span>
+    <span class="rs">{roaster}</span>
+    <span class="ft">
+      <span>{origins.length ? origins.join(', ') : '—'}</span>
+      {score ? <b>{score}<span class="of">/10</span></b> : <span>{waiting ?? foot ?? 'Not rated'}</span>}
     </span>
   </a>
 )}
 <style>
-  .tile{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;aspect-ratio:1;min-width:0;padding:16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:var(--radius-tile);box-shadow:none;color:var(--text);text-decoration:none}
-  @media (max-width:640px){.tile{aspect-ratio:auto;min-height:180px}}
-  a.tile:hover{background:var(--surface)}
-  a.tile:focus-visible{outline-offset:-2px}
-  .tile :global(.round-mark){margin:-4px 0 0 -6px}
-  .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .n{font-size:var(--fs-heading);line-height:var(--lh-heading);font-weight:600;color:var(--coffee,var(--accent));font-variant-numeric:tabular-nums}
-  .next .n{color:var(--text-3)}
-  .nm{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
-  .rs{color:var(--text-2);overflow-wrap:anywhere}
-  .st{margin-top:6px}
-  .st :global(.chip){min-height:22px;padding:0 10px}
+  .tile{box-sizing:border-box;background:var(--bg);padding:16px 16px 18px;display:flex;flex-direction:column;min-height:236px;color:var(--text);text-decoration:none;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);transition:background-color .2s var(--ease)}
+  a.tile:hover{background:var(--surface);text-decoration:none}
+  a.tile:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 auto}
+  .n{font-size:96px;font-weight:600;letter-spacing:-0.05em;line-height:.8;font-variant-numeric:proportional-nums;color:var(--coffee,var(--accent));transition:transform .25s var(--ease)}
+  a.tile:hover .n{transform:translateX(4px)}
+  .tile :global(.round-mark){margin:-6px -6px 0 0}
+  .nm{font-size:19px;font-weight:600;letter-spacing:-0.01em;margin-top:24px}
+  .rs{font-size:14px;color:var(--text-2);margin-top:3px}
+  .ft{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-2);margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+  .ft b{font-weight:600;color:var(--text)}
+  .ft .of{color:var(--text-2);font-weight:400}
+  .ft>:last-child{white-space:nowrap}
+  .ft a{color:var(--text-2)}
+  .ft a:hover{color:var(--accent)}
+  .next .n{color:var(--ghost)}
+  .next :global(.round-mark){color:var(--ghost)}
+  .next .nm{color:var(--text-3)}
+  @media (prefers-reduced-motion: reduce){.n{transition:none}a.tile:hover .n{transform:none}}
+  @media (max-width:560px){.n{font-size:72px}.tile{min-height:200px}}
 </style>
