@@ -1,4 +1,4 @@
-// Reads the v1 JSON in ../data and writes db/seed.sql (idempotent: INSERT OR REPLACE).
+// Reads seats and people from the v1 JSON in ../data, coffees and turns from db/round-seed.json, and writes db/seed.sql (idempotent: INSERT OR REPLACE).
 // Run: node db/import-v1.mjs   (from app/)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,11 @@ const load = (f) => JSON.parse(readFileSync(here(`../../data/${f}`), 'utf8'));
 
 const cities = load('cities.json').cities;
 const people = load('people.json').people;
-const coffees = load('coffees.json').coffees;
+// Coffees and turns come from db/round-seed.json (the real v2 starting data), not data/coffees.json,
+// whose entries were placeholders.
+const seed = JSON.parse(readFileSync(here('./round-seed.json'), 'utf8'));
+const coffees = seed.coffees;
+const turns = seed.turns ?? [];
 
 // West to east, the order the post travels.
 const TURN_ORDER = { cincinnati: 1, nyc: 2, london: 3, barcelona: 4 };
@@ -31,18 +35,24 @@ for (const p of people) {
   out.push(`INSERT OR REPLACE INTO people (id, name, seat_id, bio, link_label, link_url, active) VALUES (${q(p.id)}, ${q(p.name)}, ${q(p.city)}, ${q(p.bio ?? '')}, ${q(p.link?.label)}, ${q(p.link?.url)}, 1);`);
 }
 
-out.push('', '-- Coffees (existing ones are already tasted)');
+out.push('', '-- Turns');
+for (const t of turns) {
+  out.push(`INSERT OR REPLACE INTO turns (id, picker_id, status) VALUES (${t.id}, ${q(t.picker)}, ${q(t.status)});`);
+}
+
+out.push('', '-- Coffees');
 for (const c of coffees) {
   let picker = null;
   if (c.pickedBy) {
     picker = idByName.get(String(c.pickedBy).toLowerCase());
     if (!picker) throw new Error(`Coffee ${c.number}: unknown picker ${c.pickedBy}`);
-    out.push(`-- PLACEHOLDER: picked_by '${picker}' for coffee ${c.number} is a stand-in from v1, not the real picker. Confirm with Miguel.`);
   }
   const bag = c.bagImage ? c.bagImage.replace(/^assets\//, '') : null;
+  const status = c.status ?? 'draft';
+  const turnId = c.turn ?? null;
   out.push(
     `INSERT OR REPLACE INTO coffees (number, status, turn_id, picked_by, name, roaster, roaster_city, colour, origins, details, tasting_notes, bag_image, link) VALUES (` +
-      [q(c.number), q('tasted'), 'NULL', q(picker), q(c.name), q(c.roaster ?? ''), q(c.roasterCity ?? ''), q(c.colour), json(c.origins), json(c.details), json(c.tastingNotes), q(bag), q(c.link)].join(', ') +
+      [q(c.number), q(status), turnId === null ? 'NULL' : String(turnId), q(picker), q(c.name), q(c.roaster ?? ''), q(c.roasterCity ?? ''), q(c.colour), json(c.origins), json(c.details), json(c.tastingNotes), q(bag), q(c.link)].join(', ') +
       ');',
   );
 }

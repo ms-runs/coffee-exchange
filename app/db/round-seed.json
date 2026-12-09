@@ -1,0 +1,50 @@
+{
+  "_note": "The real starting data for v2 (8 Dec 2026, from Miguel): the only coffee so far is Companion, picked by Miguel, in the post. Alchemy and Bread & Butter were placeholders and are not carried over.",
+  "turns": [
+    {
+      "id": 1,
+      "picker": "miguel",
+      "status": "posted"
+    }
+  ],
+  "coffees": [
+    {
+      "number": "01",
+      "name": "Companion",
+      "roaster": "Little Wolf Coffee",
+      "roasterCity": "Ipswich, MA",
+      "pickedBy": "Miguel",
+      "colour": "#2E99EB",
+      "origins": [
+        "Colombia"
+      ],
+      "details": [
+        [
+          "Origin",
+          "Colombia"
+        ],
+        [
+          "Blend",
+          "60% washed Colombia / 40% natural Colombia, Willow"
+        ],
+        [
+          "Roast",
+          "Light–medium"
+        ],
+        [
+          "Style",
+          "Espresso or drip"
+        ]
+      ],
+      "tastingNotes": [
+        "Berry",
+        "chocolate",
+        "creamy"
+      ],
+      "bagImage": "bags/01-companion.jpg",
+      "link": "https://littlewolf.coffee/products/companion-blend-subscription",
+      "status": "posted",
+      "turn": 1
+    }
+  ]
+}

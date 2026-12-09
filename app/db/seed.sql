@@ -12,10 +12,8 @@ INSERT OR REPLACE INTO people (id, name, seat_id, bio, link_label, link_url, act
 INSERT OR REPLACE INTO people (id, name, seat_id, bio, link_label, link_url, active) VALUES ('ben', 'Ben', 'cincinnati', '', NULL, NULL, 1);
 INSERT OR REPLACE INTO people (id, name, seat_id, bio, link_label, link_url, active) VALUES ('miguel', 'Miguel', 'london', '', 'migsousa.com', 'https://migsousa.com/', 1);
 
--- Coffees (existing ones are already tasted)
--- PLACEHOLDER: picked_by 'miguel' for coffee 01 is a stand-in from v1, not the real picker. Confirm with Miguel.
-INSERT OR REPLACE INTO coffees (number, status, turn_id, picked_by, name, roaster, roaster_city, colour, origins, details, tasting_notes, bag_image, link) VALUES ('01', 'tasted', NULL, 'miguel', 'Alchemy', 'Deeper Roots Coffee', 'Cincinnati, OH', '#AE8803', '["Brazil","Ethiopia","Guatemala"]', '[["Origin","Brazil, Ethiopia, Guatemala"],["Process","Washed and natural"],["Roast","Medium"],["Style","Espresso blend"],["Trade","Direct trade"]]', '["Cherry","toffee","chocolate"]', NULL, 'https://www.seattlecoffeegear.com/products/deeper-roots-coffee-alchemy-espresso');
--- PLACEHOLDER: picked_by 'miguel' for coffee 02 is a stand-in from v1, not the real picker. Confirm with Miguel.
-INSERT OR REPLACE INTO coffees (number, status, turn_id, picked_by, name, roaster, roaster_city, colour, origins, details, tasting_notes, bag_image, link) VALUES ('02', 'tasted', NULL, 'miguel', 'Companion', 'Little Wolf Coffee', 'Ipswich, MA', '#2E99EB', '["Colombia"]', '[["Origin","Colombia"],["Blend","60% washed Colombia / 40% natural Colombia, Willow"],["Roast","Light–medium"],["Style","Espresso or drip"]]', '["Berry","chocolate","creamy"]', 'bags/02-companion.jpg', 'https://littlewolf.coffee/products/companion-blend-subscription');
--- PLACEHOLDER: picked_by 'miguel' for coffee 03 is a stand-in from v1, not the real picker. Confirm with Miguel.
-INSERT OR REPLACE INTO coffees (number, status, turn_id, picked_by, name, roaster, roaster_city, colour, origins, details, tasting_notes, bag_image, link) VALUES ('03', 'tasted', NULL, 'miguel', 'Bread & Butter', 'Carter Coffee', 'Edinburgh, Scotland', '#B82D20', '["Brazil","Ethiopia"]', '[["Origin","Brazil, Ethiopia"],["Process","Natural and washed"],["Variety","Mixed, Heirloom"],["Altitude","900–2100 masl"]]', '["Blueberry jam","chocolate","hazelnuts","buttery finish"]', 'bags/03-bread-butter.jpg', 'https://cartercoffee.uk/products/bread-butter-blend-ethiopia-brazil-colombia');
+-- Turns
+INSERT OR REPLACE INTO turns (id, picker_id, status) VALUES (1, 'miguel', 'posted');
+
+-- Coffees
+INSERT OR REPLACE INTO coffees (number, status, turn_id, picked_by, name, roaster, roaster_city, colour, origins, details, tasting_notes, bag_image, link) VALUES ('01', 'posted', 1, 'miguel', 'Companion', 'Little Wolf Coffee', 'Ipswich, MA', '#2E99EB', '["Colombia"]', '[["Origin","Colombia"],["Blend","60% washed Colombia / 40% natural Colombia, Willow"],["Roast","Light–medium"],["Style","Espresso or drip"]]', '["Berry","chocolate","creamy"]', 'bags/01-companion.jpg', 'https://littlewolf.coffee/products/companion-blend-subscription');
