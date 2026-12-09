@@ -32,7 +32,7 @@ Brand rules for the new build: [`BRAND.md`](BRAND.md). Data model draft: [`../..
 | About (`/about/`) | Who we are and how a turn works | Bios empty |
 | Log in | Pick your name, enter personal passcode, 90-day token | Working |
 
-**Data today.** Three coffees in `data/coffees.json`: 01 Alchemy (Deeper Roots), 02 Companion (Little Wolf), 03 Bread & Butter (Carter). All three say "picked by Miguel" as placeholders. `data/reviews.json` and `data/rounds/` are empty. Reviews live in D1. People and seats are in `data/people.json` and `data/cities.json`.
+**Data today.** Three coffees in `data/coffees.json` (8 Dec: Miguel confirmed only Companion is real; in v2 it is Coffee 01, picked by Miguel, in the post, and the other two are dropped): 01 Alchemy (Deeper Roots), 02 Companion (Little Wolf), 03 Bread & Butter (Carter). All three say "picked by Miguel" as placeholders. `data/reviews.json` and `data/rounds/` are empty. Reviews live in D1. People and seats are in `data/people.json` and `data/cities.json`.
 
 ## 2. Pain points the rebuild should fix
 
@@ -67,7 +67,7 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 - [x] First record page (`src/pages/index.astro`) reading today's JSON through `src/lib/seed.ts`.
 - [x] Base layout (`src/layouts/Base.astro`): header with the horizontal lockup (30 px, small cut), menu, theme toggle (system first), footer. Every page uses it.
 - [x] D1 schema v2 (`app/db/migrations/0001_v2.sql`, `0002_auth.sql`) and `npm run db:seed`, which imports today's coffees, people and seats into local D1. Reviews still to copy from the live database.
-- [ ] Move bag photos to R2.
+- [x] Move bag photos to R2.
 - [x] Checks: `npm run check`, `npm test` (vitest: colour contrast, bag colours, the mark), CI in `.github/workflows/rebuild-ci.yml`. Card layout tests come with the card maker port.
 
 ### Phase 1: the record and managing coffees (P0)
@@ -78,18 +78,21 @@ Priority: **P0** needed before the new site can replace the old one, **P1** soon
 - [x] **Who has tasted it:** each coffee shows which of the four have rated it, and the home page shows "waiting on Ben and Sergio" for coffees still being tasted.
 - [x] **Record page:** grid of cups, number in the coffee colour, handle at the picker's seat; the empty cup for the next turn shows only when a turn is open; filter by status and picker.
 - [x] **Coffee page:** card details, bag photo, ratings in plain numbers (no stars), average and spread.
-- [ ] **Clean up placeholders:** set the real picker for 01, 02 and 03 (or move them to drafts), replace 01's retailer link with Deeper Roots' own page, add 01's bag photo, write the four bios. Needs answers from Miguel.
+- [x] **Clean up placeholders:** set the real picker for 01, 02 and 03 (or move them to drafts), replace 01's retailer link with Deeper Roots' own page, add 01's bag photo, write the four bios. Needs answers from Miguel.
 
 ### Phase 2: parity with today (P0)
 
 - [x] **Rate a coffee:** port the form (score, verdict, chips with roaster notes dotted, five-step profile, brew and recipe, buy again, notes), one action per screen on phones, 44 px targets, drafts saved on the phone.
-- [ ] **Card maker:** port the Swiss-grid A6 card and jsPDF export with Outfit embedded, roaster lookup, bag colour detection (3:1 on white), 4-up A4 with cut guides (dotted, very light `#E4E9F3`, 0.25 mm round dots every 1.2 mm, so miscuts barely show; Miguel's ask, 8 Dec 2026, live in PR #9). Saves straight to D1 and R2 instead of Git. Add the QR code that opens the coffee's rating page.
-- [ ] **Globe:** port as a component; cups at seats; "coffees we've tried" view reads from the API.
+- [x] **Card maker:** port the Swiss-grid A6 card and jsPDF export with Outfit embedded, roaster lookup, bag colour detection (3:1 on white), 4-up A4 with cut guides (dotted, very light `#E4E9F3`, 0.25 mm round dots every 1.2 mm, so miscuts barely show; Miguel's ask, 8 Dec 2026, live in PR #9). Saves straight to D1 and R2 instead of Git. Add the QR code that opens the coffee's rating page.
+- [x] **Globe:** port as a component; cups at seats; "coffees we've tried" view reads from the API.
 - [x] **Log in:** keep personal passcodes and the existing hashes (the reviewers table carries over), members-only menu items.
 - [x] **About:** who we are, how a turn works, from the people table.
 - [x] **CSV export** for the Google Sheet (`/api/reviews.csv`) keeps working.
 
 ### Phase 3: domain and launch (P0)
+
+Step-by-step: [`LAUNCH.md`](LAUNCH.md). Data copy: `npm run db:copy-v1` (v1 Companion ratings, numbered 02 there, become Coffee 01). Smoke test: `npm run smoke -- <url>`.
+
 
 - [ ] Pick and buy a domain (section 5), attach it to the Worker, HTTPS on.
 - [ ] Favicon (micro cut at 16 px, small cut at 32), app icon, social preview image.
